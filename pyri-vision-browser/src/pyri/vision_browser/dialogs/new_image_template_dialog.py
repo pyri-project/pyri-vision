@@ -1,6 +1,7 @@
+from pyri.webui_browser import dialogs
 import js
 from RobotRaconteur.Client import *
-import importlib_resources
+import importlib.resources
 import traceback
 import numpy as np
 import base64
@@ -39,7 +40,7 @@ class NewImageTemplateDialog:
                 [], "Image matching template", False, None)
 
         except:
-            js.alert(f"Save image template failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image template failed:\n\n{traceback.format_exc()}")
         
 
     def handle_create(self, *args):
@@ -52,7 +53,7 @@ class NewImageTemplateDialog:
 
             self.core.create_task(self.do_handle_create(img_np, cropped_canvas.width, cropped_canvas.height))
         except:
-            js.alert(f"Save image template failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image template failed:\n\n{traceback.format_exc()}")
 
     def handle_hidden(self, *args):
         try:
@@ -88,11 +89,14 @@ class NewImageTemplateDialog:
             elif np.array_equal(img.data[0:3], np.array([0x89, 0x50, 0x4E], dtype=np.uint8)):
                 img_src = "data:image/png;base64," + d_encoded
             else:
-                js.alert("Invalid image magic")
+                dialogs.alert("Invalid image magic")
                 raise Exception("Invalid image magic")
             if self.cropper is None:
                 img_el = js.document.getElementById("training_image")
                 img_el.src = img_src
+                # cropperjs is declared in pyri-vision's webui_resources.json
+                await self.core.js_loader.load_js_src("/deps/cropperjs/dist/cropper.min.css")
+                await self.core.js_loader.load_js_src("/deps/cropperjs/dist/cropper.min.js")
                 self.cropper = js.Cropper.new(img_el, to_js2({"viewMode":2}))
             else:
                 self.cropper.reset()
@@ -107,10 +111,10 @@ async def do_show_new_image_template_dialog(new_name: str, variable_type: str, v
         img_var_names = await db.async_filter_variables("globals","",["image"],None)
 
         if len(img_var_names) <= 0:
-            js.alert("No source images available!")
+            dialogs.alert("No source images available!")
             return
 
-        dialog_html = importlib_resources.read_text(__package__,"new_image_template_dialog.html")
+        dialog_html = importlib.resources.files(__package__).joinpath("new_image_template_dialog.html").read_text(encoding="utf-8")
 
         dialog_obj = NewImageTemplateDialog(new_name, core, core.device_manager)
 
@@ -147,7 +151,7 @@ async def do_show_new_image_template_dialog(new_name: str, variable_type: str, v
             getattr(dialog,"$data").image_selected = img_vars[0]["value"]
             core.create_task(dialog_obj.set_image(img_var_names[0]))
     except:
-        js.alert(f"Image template creating failed:\n\n{traceback.format_exc()}")
+        dialogs.alert(f"Image template creating failed:\n\n{traceback.format_exc()}")
 
     getattr(dialog,"$bvModal").show("new_image_template")
 

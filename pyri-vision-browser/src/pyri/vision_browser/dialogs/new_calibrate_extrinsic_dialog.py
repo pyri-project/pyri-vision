@@ -1,6 +1,7 @@
+from pyri.webui_browser import dialogs
 import js
 from RobotRaconteur.Client import *
-import importlib_resources
+import importlib.resources
 import traceback
 import numpy as np
 import base64
@@ -41,7 +42,7 @@ async def do_show_new_camera_calibration_extrinsic_dialog(new_name: str, variabl
         
         core.device_manager.connect_device("vision_camera_calibration")
 
-        dialog_html = importlib_resources.read_text(__package__,"new_calibrate_extrinsic_dialog.html")
+        dialog_html = importlib.resources.files(__package__).joinpath("new_calibrate_extrinsic_dialog.html").read_text(encoding="utf-8")
 
         dialog_obj = NewCameraExtrinsicCalibrationDialog(new_name, core, core.device_manager)
 
@@ -104,7 +105,7 @@ async def do_show_new_camera_calibration_extrinsic_dialog(new_name: str, variabl
 
         getattr(dialog,"$bvModal").show("new_vision_camera_calibrate_extrinsic")
     except:
-        js.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
+        dialogs.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
 
 def show_new_camera_calibration_extrinsic_dialog(new_name: str, variable_type: str, variable_tags: str, core: "PyriWebUIBrowser"):
     core.create_task(do_show_new_camera_calibration_extrinsic_dialog(new_name, variable_type, variable_tags, core))
@@ -116,7 +117,7 @@ async def do_calibration(camera_local_device_name, intrins_calib_global_name, im
         calib_res = await camera_calib.async_calibrate_camera_extrinsic(camera_local_device_name, intrins_calib_global_name, image_global_name, calib_target, new_name, None)
 
     except:
-        js.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
+        dialogs.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
         return
 
     try:
@@ -129,7 +130,7 @@ def do_show_new_camera_calibration_extrinsic_dialog2(new_name: str, camera_pose,
     try:
         camera_calib = core.device_manager.get_device_subscription("vision_camera_calibration").GetDefaultClient()
 
-        dialog2_html = importlib_resources.read_text(__package__,"new_calibrate_extrinsic_dialog2.html")
+        dialog2_html = importlib.resources.files(__package__).joinpath("new_calibrate_extrinsic_dialog2.html").read_text(encoding="utf-8")
 
         el = js.document.createElement('div')
         el.id = "new_calibrate_extrinsic_dialog2_wrapper"

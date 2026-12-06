@@ -1,5 +1,6 @@
+from pyri.webui_browser import dialogs
 from typing import List, Dict, Callable, Any
-import importlib_resources
+import importlib.resources
 import js
 import traceback
 from RobotRaconteur.Client import *
@@ -9,12 +10,21 @@ from pyri.webui_browser.pyri_vue import PyriVue, VueComponent, vue_register_comp
     vue_method, vue_prop, vue_computed, vue_watch
 import asyncio
 
-import base64
+import zlib
+
+from pyodide.ffi import to_js
+
+# PixiJS, installed by pyri-webui-install, and the image view drawn with it
+_PIXI_URL = "/deps/pixi.js/dist/pixi.min.js"
+_IMAGE_VIEW_JS = importlib.resources.files(__package__).joinpath("pyri_image_view.js").read_text(encoding="utf-8")
+
+# How long to wait before asking again when the viewer service has no new frame
+_NO_NEW_FRAME_DELAY = 0.01
 
 @VueComponent
 class PyriCameraViewerComponent(PyriVue):
 
-    vue_template = importlib_resources.read_text(__package__,"camera_viewer_component.html")
+    vue_template = importlib.resources.files(__package__).joinpath("camera_viewer_component.html").read_text(encoding="utf-8")
 
     camera_local_device_name = vue_prop()
 
@@ -30,11 +40,11 @@ class PyriCameraViewerComponent(PyriVue):
         self._camera_local_name = None        
         self.viewer_connected = False
         self._destroyed = False
+        self._view = None
 
     def core_ready(self):
         super().core_ready()
 
-        self.viewer_img = self.refs.camera_viewer_img
 
         if self.camera_local_device_name:
             self._camera_local_name = self.camera_local_device_name
@@ -46,12 +56,41 @@ class PyriCameraViewerComponent(PyriVue):
     def before_destroy(self):
         super().before_destroy()
         self._destroyed = True
+        if self._view is not None:
+            self._view.destroy()
+            self._view = None
+
+    async def _create_view(self):
+        await self.core.js_loader.load_js_src(_PIXI_URL)
+        self.core.js_loader.load_js_text("pyri_image_view.js", _IMAGE_VIEW_JS)
+        view = await js.PyriImageView.create(self.refs.camera_viewer_view)
+        if self._destroyed:
+            view.destroy()
+            return None
+        self._view = view
+        return view
+
+    @staticmethod
+    def _frame_key(img):
+        """Identifies a frame, to skip frames that are already shown: capture_frame_preview returns the latest frame
+        again until the camera sends a new one. The sequence number from the header, or a checksum of the image if the
+        camera does not fill in the header."""
+        header = getattr(img.image_info, "data_header", None)
+        seqno = getattr(header, "seqno", 0) if header is not None else 0
+        if seqno:
+            return ("seqno", int(seqno))
+        return ("crc", len(img.data), zlib.crc32(memoryview(img.data)))
 
     async def _run_viewer(self):
 
         viewer_obj = None
         img = None
+        last_error = None
+        last_frame_key = None
         try:
+            view = await self._create_view()
+            if view is None:
+                return
             while not self._destroyed:
                 try:
                     if viewer_obj is None:
@@ -64,23 +103,40 @@ class PyriCameraViewerComponent(PyriVue):
                         viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
                         viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
                     img = await viewer_obj.async_capture_frame_preview(None)
-                except:
-                    traceback.print_exc()
-                    viewer_obj = None
-                else:                   
-                    encoded = str(base64.b64encode(img.data))[2:-1]
-                    self.viewer_img.src = "data:image/jpeg;base64," + encoded
+                except Exception as e:
+                    # Report each error once, not on every retry. Expected while the camera viewer service connects
+                    # (ConnectionException) or before the camera has a frame (InvalidOperationException).
+                    error = f"{type(e).__name__}: {e}"
+                    if error != last_error:
+                        last_error = error
+                        if isinstance(e, (RR.ConnectionException, RR.InvalidOperationException)):
+                            print(f"Camera viewer {self._camera_local_name}: waiting: {error}")
+                        else:
+                            traceback.print_exc()
+                    if not isinstance(e, RR.InvalidOperationException):
+                        viewer_obj = None
+                    await asyncio.sleep(0.5)
+                    continue
+                else:
+                    last_error = None
+                    frame_key = self._frame_key(img)
+                    if frame_key == last_frame_key:
+                        # No new frame yet
+                        await asyncio.sleep(_NO_NEW_FRAME_DELAY)
+                        continue
+                    last_frame_key = frame_key
+                    # The next frame is requested once this one is shown, so frames never pile up (the request and
+                    # the decoding pace the loop)
+                    await view.showImage(to_js(memoryview(img.data)))
 
                 img = None
-                
-                await asyncio.sleep(0.001)
         except:
             traceback.print_exc()
     
     @vue_method
     async def save_to_globals(self, *args):
         try:
-            global_name = js.prompt("global name")
+            global_name = await dialogs.prompt("global name")
             if global_name is None or global_name == "":
                 return
             save_state = self.save_system_state_checked
@@ -88,15 +144,15 @@ class PyriCameraViewerComponent(PyriVue):
             viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
             await viewer_obj.async_save_to_globals(global_name, save_state, None)
 
-            js.alert(f"Image \"{global_name}\" saved")
+            dialogs.alert(f"Image \"{global_name}\" saved")
         except:
-            js.alert(f"Save image failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
     async def save_sequence_to_globals(self, *args):
         try:
-            global_name = js.prompt("global name")
+            global_name = await dialogs.prompt("global name")
             if global_name is None or global_name == "":
                 return
             self.capturing_sequence=True
@@ -110,7 +166,7 @@ class PyriCameraViewerComponent(PyriVue):
 
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
 
@@ -122,7 +178,7 @@ class PyriCameraViewerComponent(PyriVue):
             await self._sequence_gen.AsyncNext(None,None)
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
@@ -135,7 +191,7 @@ class PyriCameraViewerComponent(PyriVue):
             self._sequence_gen = None
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
@@ -148,7 +204,7 @@ class PyriCameraViewerComponent(PyriVue):
             self._sequence_gen = None
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
 def register_vue_components():
