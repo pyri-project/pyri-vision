@@ -52,6 +52,7 @@ class PyriCameraViewerComponent(PyriVue):
 
         viewer_obj = None
         img = None
+        last_error = None
         try:
             while not self._destroyed:
                 try:
@@ -65,10 +66,22 @@ class PyriCameraViewerComponent(PyriVue):
                         viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
                         viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
                     img = await viewer_obj.async_capture_frame_preview(None)
-                except:
-                    traceback.print_exc()
-                    viewer_obj = None
-                else:                   
+                except Exception as e:
+                    # Report each error once, not on every retry. Expected while the camera viewer service connects
+                    # (ConnectionException) or before the camera has a frame (InvalidOperationException).
+                    error = f"{type(e).__name__}: {e}"
+                    if error != last_error:
+                        last_error = error
+                        if isinstance(e, (RR.ConnectionException, RR.InvalidOperationException)):
+                            print(f"Camera viewer {self._camera_local_name}: waiting: {error}")
+                        else:
+                            traceback.print_exc()
+                    if not isinstance(e, RR.InvalidOperationException):
+                        viewer_obj = None
+                    await asyncio.sleep(0.5)
+                    continue
+                else:
+                    last_error = None
                     encoded = str(base64.b64encode(img.data))[2:-1]
                     self.viewer_img.src = "data:image/jpeg;base64," + encoded
 
