@@ -1,10 +1,10 @@
 [project]
 
 name = "pyri-vision"
-version = "0.3.0"
+version = "0.4.0"
 description = "PyRI Teach Pendant Vision Plugin"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 license = {file = "LICENSE.txt"}
 keywords = ["pyodide", "pyri-project", "pyri-runtime-package", "robotics"]
 authors = [
@@ -18,16 +18,16 @@ classifiers = [
 
 dependencies = [
     'pyri-common',
-    'opencv-contrib-python',
+    'opencv-contrib-python-headless',
     'shapely',
     'RobotRaconteur>=1.2.0',
     'RobotRaconteurCompanion>=0.4.0',
+    'general-robotics-toolbox',
 ]
 
 [project.optional-dependencies]
 test = [
-    "pytest",
-    "pytest-asyncio"
+    "pytest"
 ]
 
 [project.urls]
@@ -54,6 +54,9 @@ pyri-vision-sandbox-functions = "pyri.vision.sandbox_functions:get_sandbox_funct
 [project.entry-points."pyri.plugins.blockly"]
 pyri-vision-plugin-blockly = "pyri.vision.blockly:get_blockly_factory"
 
+[project.entry-points."pyri.webui_resources"]
+pyri-vision = "pyri.vision"
+
 [build-system]
 build-backend = 'setuptools.build_meta'
 requires = [
@@ -62,6 +65,7 @@ requires = [
 ]
 
 [tool.setuptools.package-data]
+'pyri.vision' = ['webui_resources.json']
 'pyri.vision.aruco_detection_service' = ['*.robdef','*.yml']
 'pyri.vision.camera_calibration_service' = ['*.robdef','*.yml']
 'pyri.vision.camera_viewer_service' = ['*.robdef','*.yml']
