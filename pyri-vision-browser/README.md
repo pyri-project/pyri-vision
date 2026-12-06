@@ -8,7 +8,7 @@ This package is part of the PyRI project. See https://github.com/pyri-project/py
 
 The `pyri-vision-browser` package contains camera viewers and variable editors for the WebUI.
 
-**This package is not installed using `pip` or used on the host machine**. It must be installed into the WebUI server `wheels` directory. See https://github.com/pyri-project/pyri-webui-server#static-data-directory
+**This package is not installed using `pip` or used on the host machine**. It must be installed into the WebUI server `wheels` directory. See https://github.com/pyri-project/pyri-core/tree/master/pyri-webui-server#static-data-directory
 
 ## WebUI Panels
 
