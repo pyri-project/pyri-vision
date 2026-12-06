@@ -10,7 +10,16 @@ from pyri.webui_browser.pyri_vue import PyriVue, VueComponent, vue_register_comp
     vue_method, vue_prop, vue_computed, vue_watch
 import asyncio
 
-import base64
+import zlib
+
+from pyodide.ffi import to_js
+
+# PixiJS, installed by pyri-webui-install, and the image view drawn with it
+_PIXI_URL = "/deps/pixi.js/dist/pixi.min.js"
+_IMAGE_VIEW_JS = importlib.resources.files(__package__).joinpath("pyri_image_view.js").read_text(encoding="utf-8")
+
+# How long to wait before asking again when the viewer service has no new frame
+_NO_NEW_FRAME_DELAY = 0.01
 
 @VueComponent
 class PyriCameraViewerComponent(PyriVue):
@@ -31,11 +40,11 @@ class PyriCameraViewerComponent(PyriVue):
         self._camera_local_name = None        
         self.viewer_connected = False
         self._destroyed = False
+        self._view = None
 
     def core_ready(self):
         super().core_ready()
 
-        self.viewer_img = self.refs.camera_viewer_img
 
         if self.camera_local_device_name:
             self._camera_local_name = self.camera_local_device_name
@@ -47,13 +56,41 @@ class PyriCameraViewerComponent(PyriVue):
     def before_destroy(self):
         super().before_destroy()
         self._destroyed = True
+        if self._view is not None:
+            self._view.destroy()
+            self._view = None
+
+    async def _create_view(self):
+        await self.core.js_loader.load_js_src(_PIXI_URL)
+        self.core.js_loader.load_js_text("pyri_image_view.js", _IMAGE_VIEW_JS)
+        view = await js.PyriImageView.create(self.refs.camera_viewer_view)
+        if self._destroyed:
+            view.destroy()
+            return None
+        self._view = view
+        return view
+
+    @staticmethod
+    def _frame_key(img):
+        """Identifies a frame, to skip frames that are already shown: capture_frame_preview returns the latest frame
+        again until the camera sends a new one. The sequence number from the header, or a checksum of the image if the
+        camera does not fill in the header."""
+        header = getattr(img.image_info, "data_header", None)
+        seqno = getattr(header, "seqno", 0) if header is not None else 0
+        if seqno:
+            return ("seqno", int(seqno))
+        return ("crc", len(img.data), zlib.crc32(memoryview(img.data)))
 
     async def _run_viewer(self):
 
         viewer_obj = None
         img = None
         last_error = None
+        last_frame_key = None
         try:
+            view = await self._create_view()
+            if view is None:
+                return
             while not self._destroyed:
                 try:
                     if viewer_obj is None:
@@ -82,12 +119,17 @@ class PyriCameraViewerComponent(PyriVue):
                     continue
                 else:
                     last_error = None
-                    encoded = str(base64.b64encode(img.data))[2:-1]
-                    self.viewer_img.src = "data:image/jpeg;base64," + encoded
+                    frame_key = self._frame_key(img)
+                    if frame_key == last_frame_key:
+                        # No new frame yet
+                        await asyncio.sleep(_NO_NEW_FRAME_DELAY)
+                        continue
+                    last_frame_key = frame_key
+                    # The next frame is requested once this one is shown, so frames never pile up (the request and
+                    # the decoding pace the loop)
+                    await view.showImage(to_js(memoryview(img.data)))
 
                 img = None
-                
-                await asyncio.sleep(0.001)
         except:
             traceback.print_exc()
     

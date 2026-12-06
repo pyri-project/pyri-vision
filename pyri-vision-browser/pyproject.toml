@@ -44,5 +44,5 @@ requires = [
 
 [tool.setuptools.package-data]
 'pyri.vision_browser.panels' = ['*.html']
-'pyri.vision_browser.components' = ['*.html']
+'pyri.vision_browser.components' = ['*.html', '*.js']
 'pyri.vision_browser.dialogs' = ['*.html']
