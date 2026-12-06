@@ -54,6 +54,9 @@ pyri-vision-sandbox-functions = "pyri.vision.sandbox_functions:get_sandbox_funct
 [project.entry-points."pyri.plugins.blockly"]
 pyri-vision-plugin-blockly = "pyri.vision.blockly:get_blockly_factory"
 
+[project.entry-points."pyri.webui_resources"]
+pyri-vision = "pyri.vision"
+
 [build-system]
 build-backend = 'setuptools.build_meta'
 requires = [
@@ -62,6 +65,7 @@ requires = [
 ]
 
 [tool.setuptools.package-data]
+'pyri.vision' = ['webui_resources.json']
 'pyri.vision.aruco_detection_service' = ['*.robdef','*.yml']
 'pyri.vision.camera_calibration_service' = ['*.robdef','*.yml']
 'pyri.vision.camera_viewer_service' = ['*.robdef','*.yml']
