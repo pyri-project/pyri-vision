@@ -1,3 +1,4 @@
+from pyri.webui_browser import dialogs
 from typing import List, Dict, Callable, Any
 import importlib.resources
 import js
@@ -80,7 +81,7 @@ class PyriCameraViewerComponent(PyriVue):
     @vue_method
     async def save_to_globals(self, *args):
         try:
-            global_name = js.prompt("global name")
+            global_name = await dialogs.prompt("global name")
             if global_name is None or global_name == "":
                 return
             save_state = self.save_system_state_checked
@@ -88,15 +89,15 @@ class PyriCameraViewerComponent(PyriVue):
             viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
             await viewer_obj.async_save_to_globals(global_name, save_state, None)
 
-            js.alert(f"Image \"{global_name}\" saved")
+            dialogs.alert(f"Image \"{global_name}\" saved")
         except:
-            js.alert(f"Save image failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
     async def save_sequence_to_globals(self, *args):
         try:
-            global_name = js.prompt("global name")
+            global_name = await dialogs.prompt("global name")
             if global_name is None or global_name == "":
                 return
             self.capturing_sequence=True
@@ -110,7 +111,7 @@ class PyriCameraViewerComponent(PyriVue):
 
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
 
@@ -122,7 +123,7 @@ class PyriCameraViewerComponent(PyriVue):
             await self._sequence_gen.AsyncNext(None,None)
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
@@ -135,7 +136,7 @@ class PyriCameraViewerComponent(PyriVue):
             self._sequence_gen = None
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
     @vue_method
@@ -148,7 +149,7 @@ class PyriCameraViewerComponent(PyriVue):
             self._sequence_gen = None
         except:
             self._sequence_gen = None
-            js.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
+            dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
 def register_vue_components():

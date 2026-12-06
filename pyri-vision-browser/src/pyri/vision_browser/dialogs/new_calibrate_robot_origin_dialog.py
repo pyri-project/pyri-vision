@@ -1,3 +1,4 @@
+from pyri.webui_browser import dialogs
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -153,7 +154,7 @@ async def do_show_new_robot_origin_calibration_dialog(new_name: str, variable_ty
         
         getattr(dialog,"$bvModal").show("new_vision_camera_calibrate_robot_origin")
     except:
-        js.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
+        dialogs.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
 
 def show_new_robot_origin_calibration_dialog(new_name: str, variable_type: str, variable_tags: str, core: "PyriWebUIBrowser"):
     core.create_task(do_show_new_robot_origin_calibration_dialog(new_name, variable_type, variable_tags, core))
@@ -169,7 +170,7 @@ async def do_calibration(robot_local_device_name, intrinsic_calib, extrinsic_cal
             marker_pose, new_name, None)
 
     except:
-        js.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
+        dialogs.alert(f"Calibration failed:\n\n{traceback.format_exc()}")
         return
 
     try:
