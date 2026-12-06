@@ -32,7 +32,7 @@ test = [
 
 [project.urls]
 homepage="http://pyri.tech"
-repository="https://github.com/pyri-project/pyri-vision"
+repository="https://github.com/pyri-project/pyri-vision/tree/master/pyri-vision"
 
 [project.scripts]
 pyri-vision-aruco-detection-service = "pyri.vision.aruco_detection_service.__main__:main"
