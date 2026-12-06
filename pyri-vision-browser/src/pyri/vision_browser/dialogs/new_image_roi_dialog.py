@@ -133,6 +133,9 @@ class NewImageRoiDialog:
             if self.cropper is None:
                 img_el = js.document.getElementById("roi_select_image")
                 img_el.src = img_src
+                # cropperjs is declared in pyri-vision's webui_resources.json
+                await self.core.js_loader.load_js_src("/deps/cropperjs/dist/cropper.min.css")
+                await self.core.js_loader.load_js_src("/deps/cropperjs/dist/cropper.min.js")
                 self.cropper = js.Cropper.new(img_el, to_js2({"viewMode":2}))
             else:
                 self.cropper.reset()
