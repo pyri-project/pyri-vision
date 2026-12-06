@@ -1,6 +1,6 @@
 import js
 from RobotRaconteur.Client import *
-import importlib_resources
+import importlib.resources
 import traceback
 import numpy as np
 import base64
@@ -40,7 +40,7 @@ async def do_show_new_camera_calibration_intrinsic_dialog(new_name: str, variabl
         
         core.device_manager.connect_device("vision_camera_calibration")
 
-        dialog_html = importlib_resources.read_text(__package__,"new_calibrate_intrinsic_dialog.html")
+        dialog_html = importlib.resources.files(__package__).joinpath("new_calibrate_intrinsic_dialog.html").read_text(encoding="utf-8")
 
         dialog_obj = NewCameraIntrinsicCalibrationDialog(new_name, core, core.device_manager)
 
@@ -116,7 +116,7 @@ async def do_calibration(camera_local_device_name, image_sequence_global_name, c
 
 def do_show_new_camera_calibration_intrinsic_dialog2(new_name: str, calibration_res, display_images, core: "PyriWebUIBrowser"):
     try:
-        dialog2_html = importlib_resources.read_text(__package__,"new_calibrate_intrinsic_dialog2.html")
+        dialog2_html = importlib.resources.files(__package__).joinpath("new_calibrate_intrinsic_dialog2.html").read_text(encoding="utf-8")
 
         el = js.document.createElement('div')
         el.id = "new_calibrate_intrinsic_dialog2_wrapper"

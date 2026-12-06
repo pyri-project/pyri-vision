@@ -1,6 +1,6 @@
 import js
 from RobotRaconteur.Client import *
-import importlib_resources
+import importlib.resources
 import traceback
 import numpy as np
 import base64
@@ -110,7 +110,7 @@ async def do_show_new_image_template_dialog(new_name: str, variable_type: str, v
             js.alert("No source images available!")
             return
 
-        dialog_html = importlib_resources.read_text(__package__,"new_image_template_dialog.html")
+        dialog_html = importlib.resources.files(__package__).joinpath("new_image_template_dialog.html").read_text(encoding="utf-8")
 
         dialog_obj = NewImageTemplateDialog(new_name, core, core.device_manager)
 

@@ -1,5 +1,5 @@
 from typing import List, Dict, Callable, Any
-import importlib_resources
+import importlib.resources
 import js
 import traceback
 from RobotRaconteur.Client import *
@@ -14,7 +14,7 @@ import base64
 @VueComponent
 class PyriCameraViewerComponent(PyriVue):
 
-    vue_template = importlib_resources.read_text(__package__,"camera_viewer_component.html")
+    vue_template = importlib.resources.files(__package__).joinpath("camera_viewer_component.html").read_text(encoding="utf-8")
 
     camera_local_device_name = vue_prop()
 

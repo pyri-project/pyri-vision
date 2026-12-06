@@ -1,6 +1,6 @@
 import js
 from RobotRaconteur.Client import *
-import importlib_resources
+import importlib.resources
 import traceback
 import numpy as np
 import base64
@@ -41,7 +41,7 @@ async def do_show_new_camera_calibration_extrinsic_dialog(new_name: str, variabl
         
         core.device_manager.connect_device("vision_camera_calibration")
 
-        dialog_html = importlib_resources.read_text(__package__,"new_calibrate_extrinsic_dialog.html")
+        dialog_html = importlib.resources.files(__package__).joinpath("new_calibrate_extrinsic_dialog.html").read_text(encoding="utf-8")
 
         dialog_obj = NewCameraExtrinsicCalibrationDialog(new_name, core, core.device_manager)
 
@@ -129,7 +129,7 @@ def do_show_new_camera_calibration_extrinsic_dialog2(new_name: str, camera_pose,
     try:
         camera_calib = core.device_manager.get_device_subscription("vision_camera_calibration").GetDefaultClient()
 
-        dialog2_html = importlib_resources.read_text(__package__,"new_calibrate_extrinsic_dialog2.html")
+        dialog2_html = importlib.resources.files(__package__).joinpath("new_calibrate_extrinsic_dialog2.html").read_text(encoding="utf-8")
 
         el = js.document.createElement('div')
         el.id = "new_calibrate_extrinsic_dialog2_wrapper"
