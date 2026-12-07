@@ -70,9 +70,10 @@ class PyriCameraViewerComponent(PyriVue):
             self._view = None
 
     async def _create_view(self):
-        # A host of the WebUI (pyri.webui_browser.host) may provide its own PyriImageView, with the same API
-        # (create(container) -> view with showImage(bytes) and destroy()), before the WebUI starts. The PyRI VS Code
-        # extension does, as there is no WebGL for PixiJS in its runtime. Otherwise load PixiJS and the image view.
+        # A program that shows the WebUI in its own way (with a PyriWebUIBrowser subclass) may provide its own
+        # PyriImageView, with the same API (create(container) -> view with showImage(bytes) and destroy()), before the
+        # WebUI starts. The PyRI VS Code extension does, as there is no WebGL for PixiJS in its runtime. Otherwise
+        # load PixiJS and the image view.
         if getattr(js.window, "PyriImageView", None) is None:
             await self.core.js_loader.load_js_src(_PIXI_URL)
             self.core.js_loader.load_js_text("pyri_image_view.js", _IMAGE_VIEW_JS)
