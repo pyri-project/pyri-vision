@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  # The branch of pyri-core to test with: the branch of the same name if pyri-core has one (so changes that span both
+  # repositories are tested together), otherwise master
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+
+jobs:
+  # pyri-vision with the pyri-core packages it needs: every module imports, and the tests pass
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.11', '3.12', '3.13', '3.14']
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: pyri-vision
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Check out pyri-core
+      shell: bash
+      run: |
+        git clone -q --depth 1 --branch "$BRANCH" https://github.com/pyri-project/pyri-core pyri-core 2>/dev/null \
+          || git clone -q --depth 1 https://github.com/pyri-project/pyri-core pyri-core
+        echo "pyri-core: $(git -C pyri-core rev-parse --abbrev-ref HEAD) $(git -C pyri-core log -1 --format='%h %s')"
+    - name: Install
+      shell: bash
+      run: python -m pip install pytest ./pyri-core/pyri-common ./pyri-core/pyri-sandbox "./pyri-vision/pyri-vision[test]"
+    - name: Import and test
+      shell: bash
+      working-directory: pyri-vision
+      run: python .github/scripts/check_packages.py pyri-vision
+
+  # pyri-vision-browser runs in Pyodide (it imports the js module), so it is only built and byte-compiled here.
+  # pyri-integration-tests tests it in the browser.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - name: Build the wheel
+      run: python -m pip wheel --no-deps -w dist ./pyri-vision-browser
+    - name: Byte-compile
+      run: python -m compileall -q pyri-vision-browser/src
+    - uses: actions/upload-artifact@v4
+      with:
+        name: pyri-vision-browser-wheel
+        path: dist/*.whl
