@@ -30,7 +30,7 @@ object VisionArucoDetectionService
     implements Device
 
     property DeviceInfo device_info [readonly,nolock]
-    
+
     # camera_calibration null for no pose computation. marker_id = -1 for all ids
     function ArucoDetectionResult detect_aruco_stored_image(string image_global_name, \
         string camera_calibration_intrinsic, string camera_calibration_extrinsic, string aruco_dict, \

@@ -62,7 +62,7 @@ Return (Pose): The pose of the detected marker
     vision_template_match(template, object_z, roi)
 
 Use planar cross-correlation image template matching to detect a known object.
-Image templates are stored as global variables, and created using 
+Image templates are stored as global variables, and created using
 the "New Variable" button in the global variable table. Select a previously captured
 image, and crop to the desired object to detect. This function takes a specified
 global variable name containing a template, and detects it in the current camera image.

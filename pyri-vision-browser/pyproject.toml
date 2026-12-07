@@ -17,7 +17,7 @@ classifiers = [
 ]
 
 dependencies = [
-    'pyri-common',        
+    'pyri-common',
 ]
 
 [project.urls]
