@@ -181,8 +181,6 @@ def do_show_new_camera_calibration_extrinsic_dialog2(
         r_p = f"{rpy[1]:4e}"
         r_y = f"{rpy[2]:4e}"
 
-        i = 0
-
         d_encoded = str(base64.b64encode(display_image.data))[2:-1]
         disp_img_src = "data:image/jpeg;base64," + d_encoded
         # TODO: check for png?

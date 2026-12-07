@@ -68,7 +68,7 @@ class TemplateMatchingMultiAngleWithROI(object):
         self.camera_img = camera_img
 
         # Define ROI related parameters
-        if ROI_parameters == None:
+        if ROI_parameters is None:
             # camera_img itself is the region of interest
             (h, w) = self.camera_img.shape[:2]
             (cX, cY) = (w / 2, h / 2)
@@ -207,7 +207,7 @@ class TemplateMatchingMultiAngleWithROI(object):
         if self.show_visuals:
             # Show template to the user
             # cv2.imshow("Template", np.array(template, dtype = np.uint8 ))
-            cv2.imshow("Template", template)
+            cv2.imshow("Template", self.template)
             cv2.waitKey(0)
 
         # sizes of the original template
@@ -248,7 +248,7 @@ class TemplateMatchingMultiAngleWithROI(object):
             left, right = delta_w // 2, delta_w - (delta_w // 2)
 
             self.templates[i] = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, None, [0, 0, 0])
-            img_name = "debug_rotate_template_angle_{}_padded.png".format(self.template_angles[i])
+            # img_name = "debug_rotate_template_angle_{}_padded.png".format(self.template_angles[i])
             # cv2.imwrite(img_name, templates[i])
             # print(img_name, self.templates[i].shape)
             # # Save number of non-zero pixels in the rotated template to normalize later
