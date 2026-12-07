@@ -3,6 +3,7 @@ from pyri.sandbox_context import PyriSandboxContext
 import numpy as np
 import time
 
+
 def vision_detect_aruco(aruco_dict, aruco_id, aruco_markersize, roi):
     """
     Detect ArUco markers using the OpenCV. This function returns the X, Y, Z, and Yaw
@@ -25,8 +26,17 @@ def vision_detect_aruco(aruco_dict, aruco_id, aruco_markersize, roi):
 
     device_manager = PyriSandboxContext.device_manager
     aruco_detection = device_manager.get_device_client("vision_aruco_detection", 1)
-    res = aruco_detection.detect_aruco_camera_capture("camera","camera_calibration_intrinsic","camera_calibration_extrinsic",aruco_dict,aruco_id,aruco_markersize,roi)
+    res = aruco_detection.detect_aruco_camera_capture(
+        "camera",
+        "camera_calibration_intrinsic",
+        "camera_calibration_extrinsic",
+        aruco_dict,
+        aruco_id,
+        aruco_markersize,
+        roi,
+    )
     return res.detected_markers
+
 
 def vision_aruco_detected_get_pose(detected_marker):
     """
@@ -40,9 +50,10 @@ def vision_aruco_detected_get_pose(detected_marker):
     Return (Pose): The pose of the detected marker
     """
 
-    if isinstance(detected_marker,list):
+    if isinstance(detected_marker, list):
         detected_marker = detected_marker[0]
     return detected_marker.marker_pose.pose
+
 
 def vision_aruco_detected_get_id(detected_marker):
     """
@@ -55,14 +66,15 @@ def vision_aruco_detected_get_id(detected_marker):
 
     Return (int): The id of the detected marker
     """
-    if isinstance(detected_marker,list):
+    if isinstance(detected_marker, list):
         detected_marker = detected_marker[0]
     return detected_marker.marker_id
+
 
 def vision_template_match(template, object_z, roi):
     """
     Use planar cross-correlation image template matching to detect a known object.
-    Image templates are stored as global variables, and created using 
+    Image templates are stored as global variables, and created using
     the "New Variable" button in the global variable table. Select a previously captured
     image, and crop to the desired object to detect. This function takes a specified
     global variable name containing a template, and detects it in the current camera image.
@@ -84,8 +96,11 @@ def vision_template_match(template, object_z, roi):
 
     device_manager = PyriSandboxContext.device_manager
     template_matching = device_manager.get_device_client("vision_template_matching", 1)
-    res = template_matching.match_template_world_pose_camera_capture("camera",template, "camera_calibration_intrinsic","camera_calibration_extrinsic",object_z,roi)
+    res = template_matching.match_template_world_pose_camera_capture(
+        "camera", template, "camera_calibration_intrinsic", "camera_calibration_extrinsic", object_z, roi
+    )
     return res.template_matches
+
 
 def vision_matched_template_get_pose(template_match):
     """
@@ -98,9 +113,10 @@ def vision_matched_template_get_pose(template_match):
 
     Return (Pose): The pose of the template match
     """
-    if isinstance(template_match,list):
+    if isinstance(template_match, list):
         template_match = template_match[0]
     return template_match.pose.pose.pose
+
 
 def _get_sandbox_functions():
     return {
@@ -108,9 +124,9 @@ def _get_sandbox_functions():
         "vision_aruco_detected_get_pose": vision_aruco_detected_get_pose,
         "vision_aruco_detected_get_id": vision_aruco_detected_get_id,
         "vision_template_match": vision_template_match,
-        "vision_matched_template_get_pose": vision_matched_template_get_pose
-
+        "vision_matched_template_get_pose": vision_matched_template_get_pose,
     }
+
 
 class VisionSandboxFunctionsPluginFactory(PyriSandboxFunctionsPluginFactory):
     def get_plugin_name(self):

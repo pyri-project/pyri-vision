@@ -3,54 +3,70 @@ import cv2
 import math
 # from matplotlib import pyplot as plt
 
+
 class RRect_center:
-  def __init__(self, p0, s, S, ang):
-    (self.W, self.H) = s # rotated image width and height
-    (self.w, self.h) = S # original rectangle width and height
-    self.d = math.sqrt(self.w**2 + self.h**2)/2.0 # distance from center to vertices    
-    self.c = (int(p0[0]+self.W/2.0),int(p0[1]+self.H/2.0)) # center point coordinates
-    self.ang = ang # rotation angle
-    self.alpha = math.radians(self.ang) # rotation angle in radians
-    self.beta = math.atan2(self.h, self.w) # angle between d and horizontal axis
-    # Center Rotated vertices in image frame
-    self.P0 = (int(self.c[0] - self.d * math.cos(self.beta - self.alpha)), int(self.c[1] - self.d * math.sin(self.beta-self.alpha))) 
-    self.P1 = (int(self.c[0] - self.d * math.cos(self.beta + self.alpha)), int(self.c[1] + self.d * math.sin(self.beta+self.alpha))) 
-    self.P2 = (int(self.c[0] + self.d * math.cos(self.beta - self.alpha)), int(self.c[1] + self.d * math.sin(self.beta-self.alpha))) 
-    self.P3 = (int(self.c[0] + self.d * math.cos(self.beta + self.alpha)), int(self.c[1] - self.d * math.sin(self.beta+self.alpha))) 
+    def __init__(self, p0, s, S, ang):
+        (self.W, self.H) = s  # rotated image width and height
+        (self.w, self.h) = S  # original rectangle width and height
+        self.d = math.sqrt(self.w**2 + self.h**2) / 2.0  # distance from center to vertices
+        self.c = (int(p0[0] + self.W / 2.0), int(p0[1] + self.H / 2.0))  # center point coordinates
+        self.ang = ang  # rotation angle
+        self.alpha = math.radians(self.ang)  # rotation angle in radians
+        self.beta = math.atan2(self.h, self.w)  # angle between d and horizontal axis
+        # Center Rotated vertices in image frame
+        self.P0 = (
+            int(self.c[0] - self.d * math.cos(self.beta - self.alpha)),
+            int(self.c[1] - self.d * math.sin(self.beta - self.alpha)),
+        )
+        self.P1 = (
+            int(self.c[0] - self.d * math.cos(self.beta + self.alpha)),
+            int(self.c[1] + self.d * math.sin(self.beta + self.alpha)),
+        )
+        self.P2 = (
+            int(self.c[0] + self.d * math.cos(self.beta - self.alpha)),
+            int(self.c[1] + self.d * math.sin(self.beta - self.alpha)),
+        )
+        self.P3 = (
+            int(self.c[0] + self.d * math.cos(self.beta + self.alpha)),
+            int(self.c[1] - self.d * math.sin(self.beta + self.alpha)),
+        )
 
-    self.verts = [self.P0,self.P1,self.P2,self.P3]
+        self.verts = [self.P0, self.P1, self.P2, self.P3]
 
-  def draw(self, image):
-    # print(self.verts)
-    blue  = (255,0  ,0  )
-    yellow= (0  ,255,255)
-    green = (0  ,255,0  )
-    red   = (0  ,0  ,255)
-    colors = [red,yellow,green,blue]
-    
-    for i in range(len(self.verts)-1):
-      # cv2.line(image, (self.verts[i][0], self.verts[i][1]), (self.verts[i+1][0],self.verts[i+1][1]), (0,255,0), 2)
-      cv2.line(image, (self.verts[i][0], self.verts[i][1]), (self.verts[i+1][0],self.verts[i+1][1]), colors[i], 2)
-    # cv2.line(image, (self.verts[3][0], self.verts[3][1]), (self.verts[0][0], self.verts[0][1]), (0,255,0), 2)
-    cv2.line(image, (self.verts[3][0], self.verts[3][1]), (self.verts[0][0], self.verts[0][1]), colors[3], 2)
+    def draw(self, image):
+        # print(self.verts)
+        blue = (255, 0, 0)
+        yellow = (0, 255, 255)
+        green = (0, 255, 0)
+        red = (0, 0, 255)
+        colors = [red, yellow, green, blue]
+
+        for i in range(len(self.verts) - 1):
+            # cv2.line(image, (self.verts[i][0], self.verts[i][1]), (self.verts[i+1][0],self.verts[i+1][1]), (0,255,0), 2)
+            cv2.line(
+                image, (self.verts[i][0], self.verts[i][1]), (self.verts[i + 1][0], self.verts[i + 1][1]), colors[i], 2
+            )
+        # cv2.line(image, (self.verts[3][0], self.verts[3][1]), (self.verts[0][0], self.verts[0][1]), (0,255,0), 2)
+        cv2.line(image, (self.verts[3][0], self.verts[3][1]), (self.verts[0][0], self.verts[0][1]), colors[3], 2)
+
 
 class TemplateMatchingMultiAngle(object):
     def __init__(self, template_img, camera_img):
         self.template_img = template_img
         self.camera_img = camera_img
 
-        self.max_angle = 180.0 # degree
-        self.min_angle = -180.0 # degree
-        self.num_angles = 19 # number of different angles (has to be integer)
+        self.max_angle = 180.0  # degree
+        self.min_angle = -180.0  # degree
+        self.num_angles = 19  # number of different angles (has to be integer)
 
-        # There are 6 Template Matching methods 
+        # There are 6 Template Matching methods
         # self.method = cv2.TM_CCOEFF
-        # self.method = cv2.TM_CCOEFF_NORMED 
-        self.method = cv2.TM_CCORR # Seems to be best w/out canny
+        # self.method = cv2.TM_CCOEFF_NORMED
+        self.method = cv2.TM_CCORR  # Seems to be best w/out canny
         # self.method = cv2.TM_CCORR_NORMED
         # self.method = cv2.TM_SQDIFF
         # self.method = cv2.TM_SQDIFF_NORMED
-    
+
         self.show_visuals = False
 
     def rotate_bound(self, image, angle):
@@ -89,21 +105,21 @@ class TemplateMatchingMultiAngle(object):
         # return the edged image
         return edged
 
-    def detect_object(self, return_result_image = False):
+    def detect_object(self, return_result_image=False):
         self.template = self.auto_canny(self.template_img)
 
         if self.show_visuals:
-            # Show template to the user 
+            # Show template to the user
             # cv2.imshow("Template", np.array(template, dtype = np.uint8 ))
             cv2.imshow("Template", self.template)
             cv2.waitKey(0)
 
-        #sizes of the original template
+        # sizes of the original template
         (h, w) = self.template.shape[:2]
 
         # Create the rotated template images
-        self.templates = [] # template images with list of elements [template, angle]
-        self.template_angles = [] # rotation angles of the template images
+        self.templates = []  # template images with list of elements [template, angle]
+        self.template_angles = []  # rotation angles of the template images
         self.template_heights = []
         self.template_widths = []
 
@@ -111,38 +127,39 @@ class TemplateMatchingMultiAngle(object):
         for angle in np.linspace(self.min_angle, self.max_angle, self.num_angles):
             template_rotated = self.rotate_bound(self.template, angle)
             # template_rotated_edge = rotate_bound(template_edge, angle)
-            
-            (tH, tW) = template_rotated.shape[:2] # Sizes of the rotatsed template image
-            self.templates.append(template_rotated) 
+
+            (tH, tW) = template_rotated.shape[:2]  # Sizes of the rotatsed template image
+            self.templates.append(template_rotated)
             self.template_angles.append(angle)
             self.template_widths.append(tW)
             self.template_heights.append(tH)
 
         # Find the max width and height (these will be the sizes of the all templates)
-        self.h_max = max(self.template_heights)    
-        self.w_max = max(self.template_widths) 
+        self.h_max = max(self.template_heights)
+        self.w_max = max(self.template_widths)
         self.tH, self.tW = self.h_max, self.w_max
 
         # Pad template images according so that all have the same size
         # self.template_pixel_counts = []
-        for i,img in enumerate(self.templates):
-            delta_w = self.w_max - self.template_widths[i] 
+        for i, img in enumerate(self.templates):
+            delta_w = self.w_max - self.template_widths[i]
             delta_h = self.h_max - self.template_heights[i]
-            top, bottom = delta_h//2, delta_h-(delta_h//2)
-            left, right = delta_w//2, delta_w-(delta_w//2)
+            top, bottom = delta_h // 2, delta_h - (delta_h // 2)
+            left, right = delta_w // 2, delta_w - (delta_w // 2)
 
-            self.templates[i] = cv2.copyMakeBorder(img,top,bottom,left,right,cv2.BORDER_CONSTANT,None,[0,0,0])
+            self.templates[i] = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, None, [0, 0, 0])
             img_name = "debug_rotate_template_angle_{}_padded.png".format(self.template_angles[i])
             # cv2.imwrite(img_name, templates[i])
             print(img_name, self.templates[i].shape)
             # # Save number of non-zero pixels in the rotated template to normalize later
             # self.template_pixel_counts.append(cv2.countNonZero(self.templates[i]))
 
-
         found = None
-        r = 1.0 # Size ratio between original template and the resized template (orginal/resized)
+        r = 1.0  # Size ratio between original template and the resized template (orginal/resized)
 
-        gray = cv2.cvtColor(self.camera_img, cv2.COLOR_BGR2GRAY) # This may not be necessary since opencv can handle rgb images directly for canny edge detection today (09jan2021) But converting to gray helps for faster template matching so keep it 
+        gray = cv2.cvtColor(
+            self.camera_img, cv2.COLOR_BGR2GRAY
+        )  # This may not be necessary since opencv can handle rgb images directly for canny edge detection today (09jan2021) But converting to gray helps for faster template matching so keep it
         # gray  = img
 
         # gray = cv2.GaussianBlur(gray,(5,5),0)
@@ -150,22 +167,22 @@ class TemplateMatchingMultiAngle(object):
         # Apply edge detection s
         # gray = cv2.Canny(gray, 50, 200)
         gray = self.auto_canny(gray)
-        
+
         if self.show_visuals or return_result_image:
-            img_copy = self.camera_img.copy() # Copy original image to keep the original just in case
+            img_copy = self.camera_img.copy()  # Copy original image to keep the original just in case
 
         # Loop over the rotated images
-        for i,template in enumerate(self.templates):
+        for i, template in enumerate(self.templates):
             # Apply template Matching
             # res = cv2.matchTemplate(gray,template,self.method)
             # res = cv2.matchTemplate(gray,template,self.method, template_edge)
-            res = cv2.matchTemplate(gray,template,self.method, template)
-            
+            res = cv2.matchTemplate(gray, template, self.method, template)
+
             (minVal, maxVal, minLoc, maxLoc) = cv2.minMaxLoc(res)
             # Normalize min & max val.s
             # minVal = minVal * self.template_pixel_counts[i]
             # maxVal = maxVal * self.template_pixel_counts[i]
-            
+
             # If the method is TM_SQDIFF or TM_SQDIFF_NORMED, take minimum
             if self.method in [cv2.TM_SQDIFF, cv2.TM_SQDIFF_NORMED]:
                 # if we have found a new minimum correlation value, then update the bookkeeping variable
@@ -173,7 +190,7 @@ class TemplateMatchingMultiAngle(object):
                     found = (minVal, minLoc, r, self.template_angles[i])
             else:
                 # if we have found a new maximum correlation value, then update the bookkeeping variable
-                if (found is None or maxVal > found[0]): 
+                if found is None or maxVal > found[0]:
                     found = (maxVal, maxLoc, r, self.template_angles[i])
 
         if found is not None:
@@ -181,7 +198,7 @@ class TemplateMatchingMultiAngle(object):
                 # unpack the bookkeeping variable and compute the (x, y) coordinates
                 # of the bounding box based on the resized ratio
                 (minVal, minLoc, r, angle) = found
-                
+
                 (startX, startY) = (int(minLoc[0]), int(minLoc[1]))
                 (endX, endY) = (int((minLoc[0] + self.tW)), int((minLoc[1] + self.tH)))
                 print("min: " + str(minVal) + ", r: " + str(r))
@@ -193,12 +210,12 @@ class TemplateMatchingMultiAngle(object):
                 (startX, startY) = (int(maxLoc[0]), int(maxLoc[1]))
                 (endX, endY) = (int((maxLoc[0] + self.tW)), int((maxLoc[1] + self.tH)))
                 print("max: " + str(maxVal) + ", r: " + str(r))
-                 
-            (W, H) = (endX-startX ,endY-startY) # Outer ractangle widht and height
-            P0 = (startX,startY) # The first corner coordinates in img frame of the outer rectangle
+
+            (W, H) = (endX - startX, endY - startY)  # Outer ractangle widht and height
+            P0 = (startX, startY)  # The first corner coordinates in img frame of the outer rectangle
 
             if self.show_visuals or return_result_image:
-                rr = RRect_center(P0,(W,H),(w,h),angle)     
+                rr = RRect_center(P0, (W, H), (w, h), angle)
                 # draw a bounding box around the detected result and display the image
                 cv2.rectangle(img_copy, (startX, startY), (endX, endY), (0, 255, 0), 2)
                 # plt.imshow(img_copy)
@@ -209,12 +226,11 @@ class TemplateMatchingMultiAngle(object):
             cv2.imshow("Image", img_copy)
             cv2.waitKey(0)
 
-        
         # return center coordinates of the detected object;  w,h of the detected object in image; orientation angle in degrees
-        self.center = (int(P0[0]+W/2.0),int(P0[1]+H/2.0)) # center point coordinates
-        self.wh = (w,h) # widht and height of the detected object in image
-        self.angle = angle # orientation angle in degrees
-        
+        self.center = (int(P0[0] + W / 2.0), int(P0[1] + H / 2.0))  # center point coordinates
+        self.wh = (w, h)  # widht and height of the detected object in image
+        self.angle = angle  # orientation angle in degrees
+
         # print("center coordinates in img frame: " + str(self.center))
         # print("(w,h): " + str(self.wh))
         # print("angle: " + str(self.angle))

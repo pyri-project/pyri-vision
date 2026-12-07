@@ -1,8 +1,8 @@
 from pyri.sandbox.util import run_blockly_compile_test
 
+
 def test_blockly_compiler_vision():
-    vision_blockly_json = \
-"""
+    vision_blockly_json = """
 {
   "blocks": {
     "languageVersion": 0,
@@ -262,14 +262,15 @@ def test_blockly_compiler_vision():
   ]
 }
 """
-    expected_pysrc = \
-        "# Describe this function...\n" \
-        "def vision_blocks_test():\n" \
-        "\n" \
-        "  var1 = vision_detect_aruco(\"DICT_4X4_100\", var2, var3, var4)\n" \
-        "  var4 = (var4 if isinstance(var4, Number) else 0) + (vision_aruco_detected_get_pose(var3))\n" \
-        "  var3 = vision_aruco_detected_get_id(var2)\n" \
-        "  var2 = vision_template_match(var4, var1, var3)\n" \
+    expected_pysrc = (
+        "# Describe this function...\n"
+        "def vision_blocks_test():\n"
+        "\n"
+        '  var1 = vision_detect_aruco("DICT_4X4_100", var2, var3, var4)\n'
+        "  var4 = (var4 if isinstance(var4, Number) else 0) + (vision_aruco_detected_get_pose(var3))\n"
+        "  var3 = vision_aruco_detected_get_id(var2)\n"
+        "  var2 = vision_template_match(var4, var1, var3)\n"
         "  var1 = vision_matched_template_get_pose(var4)\n"
+    )
 
     run_blockly_compile_test(vision_blockly_json, expected_pysrc)

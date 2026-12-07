@@ -6,8 +6,16 @@ import traceback
 from RobotRaconteur.Client import *
 from pyri.webui_browser import util
 from pyri.webui_browser.util import to_js2
-from pyri.webui_browser.pyri_vue import PyriVue, VueComponent, vue_register_component, vue_data, \
-    vue_method, vue_prop, vue_computed, vue_watch
+from pyri.webui_browser.pyri_vue import (
+    PyriVue,
+    VueComponent,
+    vue_register_component,
+    vue_data,
+    vue_method,
+    vue_prop,
+    vue_computed,
+    vue_watch,
+)
 import asyncio
 
 import zlib
@@ -21,10 +29,12 @@ _IMAGE_VIEW_JS = importlib.resources.files(__package__).joinpath("pyri_image_vie
 # How long to wait before asking again when the viewer service has no new frame
 _NO_NEW_FRAME_DELAY = 0.01
 
+
 @VueComponent
 class PyriCameraViewerComponent(PyriVue):
-
-    vue_template = importlib.resources.files(__package__).joinpath("camera_viewer_component.html").read_text(encoding="utf-8")
+    vue_template = (
+        importlib.resources.files(__package__).joinpath("camera_viewer_component.html").read_text(encoding="utf-8")
+    )
 
     camera_local_device_name = vue_prop()
 
@@ -37,14 +47,13 @@ class PyriCameraViewerComponent(PyriVue):
 
     def __init__(self):
         super().__init__()
-        self._camera_local_name = None        
+        self._camera_local_name = None
         self.viewer_connected = False
         self._destroyed = False
         self._view = None
 
     def core_ready(self):
         super().core_ready()
-
 
         if self.camera_local_device_name:
             self._camera_local_name = self.camera_local_device_name
@@ -99,9 +108,11 @@ class PyriCameraViewerComponent(PyriVue):
                                 self.core.device_manager.connect_device("vision_camera_viewer")
                                 self.viewer_connected = True
                             except:
-                                pass                            
-                        viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
-                        viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
+                                pass
+                        viewer_service = self.core.device_manager.get_device_subscription(
+                            "vision_camera_viewer"
+                        ).GetDefaultClient()
+                        viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
                     img = await viewer_obj.async_capture_frame_preview(None)
                 except Exception as e:
                     # Report each error once, not on every retry. Expected while the camera viewer service connects
@@ -132,7 +143,7 @@ class PyriCameraViewerComponent(PyriVue):
                 img = None
         except:
             traceback.print_exc()
-    
+
     @vue_method
     async def save_to_globals(self, *args):
         try:
@@ -141,10 +152,10 @@ class PyriCameraViewerComponent(PyriVue):
                 return
             save_state = self.save_system_state_checked
             viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
-            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
+            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
             await viewer_obj.async_save_to_globals(global_name, save_state, None)
 
-            dialogs.alert(f"Image \"{global_name}\" saved")
+            dialogs.alert(f'Image "{global_name}" saved')
         except:
             dialogs.alert(f"Save image failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
@@ -155,13 +166,13 @@ class PyriCameraViewerComponent(PyriVue):
             global_name = await dialogs.prompt("global name")
             if global_name is None or global_name == "":
                 return
-            self.capturing_sequence=True
-            self.captured_sequence_count=0
-            self.captured_sequence_global_name=global_name
+            self.capturing_sequence = True
+            self.captured_sequence_count = 0
+            self.captured_sequence_global_name = global_name
 
             save_state = self.save_system_state_checked
             viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
-            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name,None)
+            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
             self._sequence_gen = await viewer_obj.async_save_sequence_to_globals(global_name, save_state, None)
 
         except:
@@ -169,13 +180,12 @@ class PyriCameraViewerComponent(PyriVue):
             dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
-
     @vue_method
     async def sequence_capture_next(self, *args):
-        self.captured_sequence_count+=1
-        try:            
+        self.captured_sequence_count += 1
+        try:
             # TODO: AsyncNext should only have one argument
-            await self._sequence_gen.AsyncNext(None,None)
+            await self._sequence_gen.AsyncNext(None, None)
         except:
             self._sequence_gen = None
             dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
@@ -183,10 +193,10 @@ class PyriCameraViewerComponent(PyriVue):
 
     @vue_method
     async def sequence_capture_done(self, *args):
-        self.capturing_sequence=False
-        self.captured_sequence_count=0
-        self.captured_sequence_global_name=""
-        try:            
+        self.capturing_sequence = False
+        self.captured_sequence_count = 0
+        self.captured_sequence_global_name = ""
+        try:
             await self._sequence_gen.AsyncClose(None)
             self._sequence_gen = None
         except:
@@ -196,10 +206,10 @@ class PyriCameraViewerComponent(PyriVue):
 
     @vue_method
     async def sequence_capture_cancel(self, *evt):
-        self.capturing_sequence=False
-        self.captured_sequence_count=0
-        self.captured_sequence_global_name=""
-        try:            
+        self.capturing_sequence = False
+        self.captured_sequence_count = 0
+        self.captured_sequence_global_name = ""
+        try:
             await self._sequence_gen.AsyncAbort(None)
             self._sequence_gen = None
         except:
@@ -207,21 +217,21 @@ class PyriCameraViewerComponent(PyriVue):
             dialogs.alert(f"Save image sequence failed:\n\n{traceback.format_exc()}")
             traceback.print_exc()
 
-def register_vue_components():
-    vue_register_component('pyri-camera-viewer', PyriCameraViewerComponent)
 
-async def open_camera_viewer_panel(core, camera_local_device_name, parent_panel_id = "root"):
+def register_vue_components():
+    vue_register_component("pyri-camera-viewer", PyriCameraViewerComponent)
+
+
+async def open_camera_viewer_panel(core, camera_local_device_name, parent_panel_id="root"):
 
     from pyri.webui_browser.golden_layout import PyriGoldenLayoutPanelConfig
 
     viewer_panel_config = PyriGoldenLayoutPanelConfig(
-        component_type= "pyri-camera-viewer",
-        panel_id = f"camera_viewer_{camera_local_device_name}",
-        panel_title = camera_local_device_name,
-        closeable=True, 
-        component_info = {
-            "camera_local_device_name": camera_local_device_name
-        },
+        component_type="pyri-camera-viewer",
+        panel_id=f"camera_viewer_{camera_local_device_name}",
+        panel_title=camera_local_device_name,
+        closeable=True,
+        component_info={"camera_local_device_name": camera_local_device_name},
     )
 
     await core.layout.add_panel(viewer_panel_config, parent_panel_id)
