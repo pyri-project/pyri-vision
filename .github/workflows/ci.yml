@@ -1,8 +1,11 @@
 name: CI
 
+# Pushes to master, and pull requests (pushes to their branches run through the pull request, not twice)
 on:
   push:
+    branches: [master]
   pull_request:
+  workflow_dispatch:
 
 env:
   # The branch of pyri-core to test with: the branch of the same name if pyri-core has one (so changes that span both
