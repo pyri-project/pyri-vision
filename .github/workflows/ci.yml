@@ -59,3 +59,7 @@ jobs:
       with:
         name: pyri-vision-browser-wheel
         path: dist/*.whl
+
+  # The service and browser tests of pyri-integration-tests, with this repository at the commit being tested
+  integration:
+    uses: pyri-project/pyri-integration-tests/.github/workflows/ci.yml@main
