@@ -7,6 +7,7 @@ import numpy as np
 import base64
 from RobotRaconteurCompanion.Util.GeometryUtil import GeometryUtil
 from pyri.webui_browser.util import to_js2
+from pyri.util.variable_storage import new_variable_definition
 
 
 class NewImageTemplateDialog:
@@ -33,20 +34,19 @@ class NewImageTemplateDialog:
 
             var_consts = RRN.GetConstants("tech.pyri.variable_storage", var_storage)
             variable_persistence = var_consts["VariablePersistence"]
-            variable_protection_level = var_consts["VariableProtectionLevel"]
 
-            await var_storage.async_add_variable2(
-                "globals",
-                self.new_name,
-                "com.robotraconteur.image.CompressedImage",
-                RR.VarValue(compressed_img, "com.robotraconteur.image.CompressedImage"),
-                ["image_template"],
-                {},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                "Image matching template",
+            await var_storage.async_add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    self.new_name,
+                    "com.robotraconteur.image.CompressedImage",
+                    RR.VarValue(compressed_img, "com.robotraconteur.image.CompressedImage"),
+                    ["image_template"],
+                    persistence=variable_persistence["const"],
+                    doc="Image matching template",
+                ),
                 False,
                 None,
             )

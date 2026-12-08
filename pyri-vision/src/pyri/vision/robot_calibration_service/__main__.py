@@ -22,6 +22,7 @@ from . import opencv_aruco_extrinsic_calibration as calibrator
 import cv2
 
 from pyri.util.service_setup import PyriServiceNodeSetup
+from pyri.util.variable_storage import new_variable_definition
 
 
 class CameraRobotCalibrationService_impl(object):
@@ -73,7 +74,6 @@ class CameraRobotCalibrationService_impl(object):
 
         var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         if len(output_global_name) > 0:
             if len(var_storage.filter_variables("globals", output_global_name, [])) > 0:
@@ -129,18 +129,18 @@ class CameraRobotCalibrationService_impl(object):
         robot_pose.covariance = robot_pose_cov
 
         if len(output_global_name) > 0:
-            var_storage.add_variable2(
-                "globals",
-                output_global_name,
-                "com.robotraconteur.geometry.NamedPoseWithCovariance",
-                RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
-                ["robot_origin_pose_calibration"],
-                {"device": robot_nickname},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                f'Robot "{robot_nickname}" origin pose calibration',
+            var_storage.add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    output_global_name,
+                    "com.robotraconteur.geometry.NamedPoseWithCovariance",
+                    RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
+                    ["robot_origin_pose_calibration"],
+                    persistence=variable_persistence["const"],
+                    doc=f'Robot "{robot_nickname}" origin pose calibration',
+                ),
                 False,
             )
 

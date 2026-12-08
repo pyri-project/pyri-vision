@@ -17,6 +17,7 @@ import threading
 import traceback
 
 from pyri.util.service_setup import PyriServiceNodeSetup
+from pyri.util.variable_storage import new_variable_definition
 
 
 class CameraViewer_impl:
@@ -80,7 +81,6 @@ class CameraViewer_impl:
 
         var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         if len(var_storage.filter_variables("globals", global_name, [])) > 0:
             raise RR.InvalidOperationException(f"Global {global_name} already exists")
@@ -98,35 +98,38 @@ class CameraViewer_impl:
             attrs["system_state"] = f"{global_name}_system_state"
             devices_states_c = self._parent.device_manager.get_device_client("devices_states", 0.1)
             dev_states, _ = devices_states_c.devices_states.PeekInValue()
-            var_storage.add_variable2(
-                "globals",
-                f"{global_name}_system_state",
-                "tech.pyri.devices_states.PyriDevicesStates",
-                RR.VarValue(dev_states, "tech.pyri.devices_states.PyriDevicesStates"),
-                ["system_state"],
-                attrs,
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                "Captured system state",
+            var_storage.add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    f"{global_name}_system_state",
+                    "tech.pyri.devices_states.PyriDevicesStates",
+                    RR.VarValue(dev_states, "tech.pyri.devices_states.PyriDevicesStates"),
+                    ["system_state"],
+                    persistence=variable_persistence["const"],
+                    doc="Captured system state",
+                ),
                 False,
             )
 
-        var_storage.add_variable2(
-            "globals",
-            global_name,
-            "com.robotraconteur.image.CompressedImage",
-            RR.VarValue(img, "com.robotraconteur.image.CompressedImage"),
-            ["image"],
-            attrs,
-            variable_persistence["const"],
-            None,
-            variable_protection_level["read_write"],
-            [],
-            "Captured image",
+        var_storage.add_variable3(
+            new_variable_definition(
+                RRN,
+                var_storage,
+                "globals",
+                global_name,
+                "com.robotraconteur.image.CompressedImage",
+                RR.VarValue(img, "com.robotraconteur.image.CompressedImage"),
+                ["image"],
+                persistence=variable_persistence["const"],
+                doc="Captured image",
+            ),
             False,
         )
+        # The image links to its system state
+        for k, v in attrs.items():
+            var_storage.add_variable_attribute("globals", global_name, k, v)
 
     def save_sequence_to_globals(self, global_name, save_system_state):
         return SaveSequenceToGlobalsGenerator(self, self._parent.device_manager, global_name, save_system_state)
@@ -162,21 +165,20 @@ class SaveSequenceToGlobalsGenerator:
 
         var_consts = self.var_storage_c.RRGetNode().GetConstants("tech.pyri.variable_storage", self.var_storage_c)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         # TODO: use list instead of newlines
-        self.var_storage_c.add_variable2(
-            "globals",
-            self.global_name,
-            "string",
-            RR.VarValue("\n".join(self.image_names), "string"),
-            ["image_sequence"],
-            {},
-            variable_persistence["const"],
-            None,
-            variable_protection_level["read_write"],
-            [],
-            "Captured image sequence",
+        self.var_storage_c.add_variable3(
+            new_variable_definition(
+                RRN,
+                self.var_storage_c,
+                "globals",
+                self.global_name,
+                "string",
+                RR.VarValue("\n".join(self.image_names), "string"),
+                ["image_sequence"],
+                persistence=variable_persistence["const"],
+                doc="Captured image sequence",
+            ),
             False,
         )
 
