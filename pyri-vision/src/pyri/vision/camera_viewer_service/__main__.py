@@ -117,21 +117,6 @@ class CameraViewer_impl:
             header.source_info = si
         si.source = device
         return header
-        try:
-            device = camera.device_info.device
-        except Exception:
-            traceback.print_exc()
-            return si
-        if device is None or not _identifier_known(device):
-            return si
-        if si is None:
-            # The standard types are registered on every PyRI service node (PyriServiceNodeSetup)
-            si = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataSourceInfo")
-            si.source_config_nonce = ""
-            si.source_params = {}
-            si.extended = {}
-        si.source = device
-        return si
 
     def _var_storage(self):
         return self._parent.device_manager.get_device_client("variable_storage", 0.1)
