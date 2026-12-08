@@ -76,15 +76,42 @@ class CameraViewer_impl:
         raise RR.InvalidOperationException("No image available")
 
     def _capture(self, save_system_state):
-        """Capture a frame (PNG), and the system state if save_system_state"""
-        img1 = self._camera_sub.GetDefaultClient().capture_frame()
+        """Capture a frame (PNG, keeping the camera's data_header), where it came from (a SensorDataSourceInfo), and
+        the system state if save_system_state"""
+        camera = self._camera_sub.GetDefaultClient()
+        img1 = camera.capture_frame()
         img2 = self._image_util.image_to_array(img1)
         img = self._image_util.array_to_compressed_image_png(img2)
+        header = getattr(img1.image_info, "data_header", None)
+        img.image_info.data_header = header
+        source_info = self._source_info(camera, header)
         dev_states = None
         if save_system_state:
             devices_states_c = self._parent.device_manager.get_device_client("devices_states", 0.1)
             dev_states, _ = devices_states_c.devices_states.PeekInValue()
-        return img, dev_states
+        return img, source_info, dev_states
+
+    def _source_info(self, camera, header):
+        """The image's source: the camera's data_header.source_info, or, if the camera leaves its source empty, one
+        naming the camera device (device_info.device). None if neither is known"""
+        si = getattr(header, "source_info", None) if header is not None else None
+        if si is not None and si.source is not None and _identifier_known(si.source):
+            return si
+        try:
+            device = camera.device_info.device
+        except Exception:
+            traceback.print_exc()
+            return si
+        if device is None or not _identifier_known(device):
+            return si
+        if si is None:
+            # The standard types are registered on every PyRI service node (PyriServiceNodeSetup)
+            si = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataSourceInfo")
+            si.source_config_nonce = ""
+            si.source_params = {}
+            si.extended = {}
+        si.source = device
+        return si
 
     def _var_storage(self):
         return self._parent.device_manager.get_device_client("variable_storage", 0.1)
@@ -96,8 +123,8 @@ class CameraViewer_impl:
         if not global_name:
             raise RR.InvalidArgumentException("The global name is empty")
         var_storage = self._var_storage()
-        img, dev_states = self._capture(save_system_state)
-        defs = capture_definitions(var_storage, global_name, img, dev_states, None, None)
+        img, source_info, dev_states = self._capture(save_system_state)
+        defs = capture_definitions(var_storage, global_name, img, dev_states, None, None, source_info)
         var_storage.add_variables(defs, False)
         return img
 
@@ -105,8 +132,16 @@ class CameraViewer_impl:
         return SaveSequenceToGlobalsGenerator(self, global_name, save_system_state)
 
 
-def capture_definitions(var_storage, name, img, dev_states, sequence, index):
-    """The variable definitions of one capture: the image, and the system state if dev_states is not None.
+def _identifier_known(ident):
+    """Whether an Identifier names something: a name, or a uuid that is not all zero"""
+    if ident.name:
+        return True
+    return ident.uuid is not None and bool(np.any(ident.uuid["uuid_bytes"]))
+
+
+def capture_definitions(var_storage, name, img, dev_states, sequence, index, source_info=None):
+    """The variable definitions of one capture: the image (with source_info, where it came from), and the system
+    state if dev_states is not None.
 
     One capture (sequence None): the image is `name`, the state `{name}_state`, and with a state both are in the bundle
     `name`. In a sequence: the image is `{name}_image` and the state `{name}_state`. Both are in the sequence bundle
@@ -137,6 +172,7 @@ def capture_definitions(var_storage, name, img, dev_states, sequence, index):
             image_tags + common,
             persistence="const",
             doc="Captured image",
+            source_info=source_info,
         )
     ]
     if dev_states is not None:
@@ -174,8 +210,8 @@ class SaveSequenceToGlobalsGenerator:
         self._status_type = RRN.GetStructureType("tech.pyri.vision.viewer.SaveSequenceStatus")
 
     def Next(self):
-        img, dev_states = self.camera_viewer._capture(self.save_system_state)
-        self.captures.append((img, dev_states))
+        img, source_info, dev_states = self.camera_viewer._capture(self.save_system_state)
+        self.captures.append((img, source_info, dev_states))
         res = self._status_type()
         res.captured_image_count = len(self.captures)
         res.captured_image = img
@@ -188,9 +224,9 @@ class SaveSequenceToGlobalsGenerator:
         if len(self.captures) == 0:
             return
         defs = []
-        for i, (img, dev_states) in enumerate(self.captures, start=1):
+        for i, (img, source_info, dev_states) in enumerate(self.captures, start=1):
             name = f"{self.global_name}_capture_{i:02d}"
-            defs += capture_definitions(self.var_storage_c, name, img, dev_states, self.global_name, i)
+            defs += capture_definitions(self.var_storage_c, name, img, dev_states, self.global_name, i, source_info)
         self.captures = []
         self.var_storage_c.add_variables(defs, False)
 
