@@ -19,7 +19,7 @@ _variable_dialog_infos = {
         "vision_camera_calibration_intrinsic",
         "Camera Calibration Intrinsic",
         "com.robotraconteur.imaging.camerainfo.CameraCalibration",
-        ["camera_calibration_intrinsic"],
+        ["kind:camera_calibration_intrinsic"],
         "Camera Intrinsic Calibration Parameters",
     ),
     (
@@ -29,7 +29,7 @@ _variable_dialog_infos = {
         "vision_camera_calibration_extrinsic",
         "Camera Calibration Extrinsic",
         "com.robotraconteur.geometry.NamedPoseWithCovariance",
-        ["camera_calibration_extrinsic"],
+        ["kind:camera_calibration_extrinsic"],
         "Camera Extrinsic Calibration Parameters",
     ),
     (
@@ -39,21 +39,21 @@ _variable_dialog_infos = {
         "robot_origin_pose_calibration",
         "Robot Origin Pose Calibration",
         "com.robotraconteur.geometry.NamedPoseWithCovariance",
-        ["robot_origin_pose_calibration"],
+        ["kind:robot_origin_calibration"],
         "Robot Origin Pose Calibration",
     ),
     ("com.robotraconteur.image.CompressedImage", ("image_template")): PyriWebUIBrowserVariableDialogInfo(
         "image_template",
         "Image Template",
         "com.robotraconteur.image.CompressedImage",
-        ["image_template"],
+        ["kind:image_template"],
         "Template image for matching",
     ),
     ("com.robotraconteur.geometry.BoundingBox2D", ("image_roi")): PyriWebUIBrowserVariableDialogInfo(
         "image_roi",
         "Image ROI",
         "com.robotraconteur.geometry.BoundingBox2D",
-        ["image_roi"],
+        ["kind:image_roi"],
         "Image Region of Interest (ROI)",
     ),
 }
@@ -74,26 +74,26 @@ class PyriVisionWebUIBrowserVariableDialogPluginFactory(PyriWebUIBrowserVariable
     ) -> None:
         if (
             variable_type == "com.robotraconteur.imaging.camerainfo.CameraCalibration"
-            and "camera_calibration_intrinsic" in variable_tags
+            and "kind:camera_calibration_intrinsic" in variable_tags
         ):
             show_new_camera_calibration_intrinsic_dialog(new_name, variable_type, variable_tags, core)
             return
         if (
             variable_type == "com.robotraconteur.geometry.NamedPoseWithCovariance"
-            and "camera_calibration_extrinsic" in variable_tags
+            and "kind:camera_calibration_extrinsic" in variable_tags
         ):
             show_new_camera_calibration_extrinsic_dialog(new_name, variable_type, variable_tags, core)
             return
         if (
             variable_type == "com.robotraconteur.geometry.NamedPoseWithCovariance"
-            and "robot_origin_pose_calibration" in variable_tags
+            and "kind:robot_origin_calibration" in variable_tags
         ):
             show_new_robot_origin_calibration_dialog(new_name, variable_type, variable_tags, core)
             return
-        if variable_type == "com.robotraconteur.image.CompressedImage" and "image_template" in variable_tags:
+        if variable_type == "com.robotraconteur.image.CompressedImage" and "kind:image_template" in variable_tags:
             show_new_image_template_dialog(new_name, variable_type, variable_tags, core)
             return
-        if variable_type == "com.robotraconteur.geometry.BoundingBox2D" and "image_roi" in variable_tags:
+        if variable_type == "com.robotraconteur.geometry.BoundingBox2D" and "kind:image_roi" in variable_tags:
             show_new_image_roi_dialog(new_name, variable_type, variable_tags, core)
             return
         assert False, "Invalid new variable dialog type requested"

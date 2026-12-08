@@ -23,6 +23,7 @@ import cv2
 
 from pyri.util.service_setup import PyriServiceNodeSetup
 from pyri.util.variable_storage import new_variable_definition
+from pyri.vision.image_sequence import sequence_images
 
 
 class CameraRobotCalibrationService_impl(object):
@@ -62,7 +63,7 @@ class CameraRobotCalibrationService_impl(object):
         robot_nickname,
         camera_intrinsic_calibration_global_name,
         camera_extrinsic_calibration_global_name,
-        image_sequence_global_name,
+        image_sequence_name,
         aruco_dict,
         aruco_id,
         aruco_markersize,
@@ -82,13 +83,14 @@ class CameraRobotCalibrationService_impl(object):
         image_sequence = []
         joint_pos_sequence = []
 
-        image_sequence_vars = var_storage.getf_variable_value("globals", image_sequence_global_name)
-        for image_var in image_sequence_vars.data.splitlines():
-            var2 = var_storage.getf_variable_value("globals", image_var)
+        for image in sequence_images(var_storage, image_sequence_name):
+            var2 = var_storage.getf_variable_value("globals", image.name)
             image_sequence.append(self.image_util.compressed_image_to_array(var2.data))
-            var2_tags = var_storage.getf_variable_attributes("globals", image_var)
-            var2_state_var_name = var2_tags["system_state"]
-            var2_state = var_storage.getf_variable_value("globals", var2_state_var_name)
+            if image.state_name is None:
+                raise RR.InvalidArgumentException(
+                    f"Image {image.name} has no system state: capture the sequence with Save System State"
+                )
+            var2_state = var_storage.getf_variable_value("globals", image.state_name)
             joint_pos = None
             for s in var2_state.data.devices_states[robot_nickname].state:
                 if s.type == "com.robotraconteur.robotics.robot.RobotState":
@@ -137,7 +139,7 @@ class CameraRobotCalibrationService_impl(object):
                     output_global_name,
                     "com.robotraconteur.geometry.NamedPoseWithCovariance",
                     RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
-                    ["robot_origin_pose_calibration"],
+                    ["kind:robot_origin_calibration"],
                     persistence=variable_persistence["const"],
                     doc=f'Robot "{robot_nickname}" origin pose calibration',
                 ),

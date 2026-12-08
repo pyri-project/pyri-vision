@@ -75,112 +75,124 @@ class CameraViewer_impl:
                     return self._current_img
         raise RR.InvalidOperationException("No image available")
 
-    def save_to_globals(self, global_name, save_system_state):
-        assert len(global_name) > 0
-        var_storage = self._parent.device_manager.get_device_client("variable_storage", 0.1)
-
-        var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
-        variable_persistence = var_consts["VariablePersistence"]
-
-        if len(var_storage.filter_variables("globals", global_name, [])) > 0:
-            raise RR.InvalidOperationException(f"Global {global_name} already exists")
-        if save_system_state:
-            if len(var_storage.filter_variables("globals", f"{global_name}_system_state", [])) > 0:
-                raise RR.InvalidOperationException(f"Global {global_name}_system_state already exists")
-
+    def _capture(self, save_system_state):
+        """Capture a frame (PNG), and the system state if save_system_state"""
         img1 = self._camera_sub.GetDefaultClient().capture_frame()
         img2 = self._image_util.image_to_array(img1)
         img = self._image_util.array_to_compressed_image_png(img2)
-
-        attrs = {}
-
+        dev_states = None
         if save_system_state:
-            attrs["system_state"] = f"{global_name}_system_state"
             devices_states_c = self._parent.device_manager.get_device_client("devices_states", 0.1)
             dev_states, _ = devices_states_c.devices_states.PeekInValue()
-            var_storage.add_variable3(
-                new_variable_definition(
-                    RRN,
-                    var_storage,
-                    "globals",
-                    f"{global_name}_system_state",
-                    "tech.pyri.devices_states.PyriDevicesStates",
-                    RR.VarValue(dev_states, "tech.pyri.devices_states.PyriDevicesStates"),
-                    ["system_state"],
-                    persistence=variable_persistence["const"],
-                    doc="Captured system state",
-                ),
-                False,
-            )
+        return img, dev_states
 
-        var_storage.add_variable3(
+    def _var_storage(self):
+        return self._parent.device_manager.get_device_client("variable_storage", 0.1)
+
+    def save_to_globals(self, global_name, save_system_state):
+        """Save one image to the global global_name (kind:image). With save_system_state, also the system state to
+        {global_name}_state (kind:system_state), and both to the bundle global_name (image_capture:global_name), which
+        is how a calibration finds the state of an image"""
+        if not global_name:
+            raise RR.InvalidArgumentException("The global name is empty")
+        var_storage = self._var_storage()
+        img, dev_states = self._capture(save_system_state)
+        defs = capture_definitions(var_storage, global_name, img, dev_states, None, None)
+        var_storage.add_variables(defs, False)
+        return img
+
+    def save_sequence_to_globals(self, global_name, save_system_state):
+        return SaveSequenceToGlobalsGenerator(self, global_name, save_system_state)
+
+
+def capture_definitions(var_storage, name, img, dev_states, sequence, index):
+    """The variable definitions of one capture: the image, and the system state if dev_states is not None.
+
+    One capture (sequence None): the image is `name`, the state `{name}_state`, and with a state both are in the bundle
+    `name`. In a sequence: the image is `{name}_image` and the state `{name}_state`. Both are in the sequence bundle
+    (bundle:{sequence}={index}, image_sequence:{sequence}) and, with a state, in the pair bundle `name`. They are quiet,
+    and the pair bundle too, so that the sequence shows as one row."""
+    image_tags = ["kind:image"]
+    state_tags = ["kind:system_state"]
+    common = []
+    if sequence is not None:
+        common += [f"bundle:{sequence}={index}", f"image_sequence:{sequence}", "display:quiet"]
+        image_name = f"{name}_image"
+    else:
+        image_name = name
+    if dev_states is not None:
+        common += [f"bundle:{name}", f"image_capture:{name}"]
+        if sequence is not None:
+            common.append(f"display:quiet_bundle={name}")
+        else:
+            state_tags.append("display:quiet")
+    defs = [
+        new_variable_definition(
+            RRN,
+            var_storage,
+            "globals",
+            image_name,
+            "com.robotraconteur.image.CompressedImage",
+            RR.VarValue(img, "com.robotraconteur.image.CompressedImage"),
+            image_tags + common,
+            persistence="const",
+            doc="Captured image",
+        )
+    ]
+    if dev_states is not None:
+        defs.append(
             new_variable_definition(
                 RRN,
                 var_storage,
                 "globals",
-                global_name,
-                "com.robotraconteur.image.CompressedImage",
-                RR.VarValue(img, "com.robotraconteur.image.CompressedImage"),
-                ["image"],
-                persistence=variable_persistence["const"],
-                doc="Captured image",
-            ),
-            False,
+                f"{name}_state",
+                "tech.pyri.devices_states.PyriDevicesStates",
+                RR.VarValue(dev_states, "tech.pyri.devices_states.PyriDevicesStates"),
+                state_tags + common,
+                persistence="const",
+                doc="Captured system state",
+            )
         )
-        # The image links to its system state
-        for k, v in attrs.items():
-            var_storage.add_variable_attribute("globals", global_name, k, v)
-
-    def save_sequence_to_globals(self, global_name, save_system_state):
-        return SaveSequenceToGlobalsGenerator(self, self._parent.device_manager, global_name, save_system_state)
+    return defs
 
 
 class SaveSequenceToGlobalsGenerator:
-    def __init__(self, camera_viewer, device_manager, global_name, save_system_state):
-        self.device_manager = device_manager
+    """Captures an image sequence: each Next() captures one image (and the system state), and Close() saves them
+    all with one add_variables call, so a canceled or failed capture leaves nothing behind. The captures are in the
+    bundle global_name (image_sequence:global_name), named {global_name}_capture_01_image, ..._state, ..."""
+
+    def __init__(self, camera_viewer, global_name, save_system_state):
+        if not global_name:
+            raise RR.InvalidArgumentException("The global name is empty")
         self.global_name = global_name
         self.save_system_state = save_system_state
         self.camera_viewer = camera_viewer
-
-        self.var_storage_c = device_manager.get_device_client("variable_storage", 0.1)
-
-        if len(self.var_storage_c.filter_variables("globals", global_name, [])) > 0:
-            raise RR.InvalidOperationException(f"Global {global_name} already exists")
-        if save_system_state:
-            if len(self.var_storage_c.filter_variables("globals", f"{global_name}_system_state", [])) > 0:
-                raise RR.InvalidOperationException(f"Global {global_name}_system_state already exists")
-
-        self.image_names = []
+        self.var_storage_c = camera_viewer._var_storage()
+        if len(self.var_storage_c.getf_bundle_variables("globals", global_name)) > 0:
+            raise RR.InvalidOperationException(f"The bundle {global_name} already exists")
+        self.captures = []
+        self._status_type = RRN.GetStructureType("tech.pyri.vision.viewer.SaveSequenceStatus")
 
     def Next(self):
-        img_name = f"{self.global_name}_{len(self.image_names)}"
-        self.camera_viewer.save_to_globals(img_name, self.save_system_state)
-        self.image_names.append(img_name)
+        img, dev_states = self.camera_viewer._capture(self.save_system_state)
+        self.captures.append((img, dev_states))
+        res = self._status_type()
+        res.captured_image_count = len(self.captures)
+        res.captured_image = img
+        return res
 
     def Abort(self):
-        # Do nothing, let generator be destroyed
-        pass
+        self.captures = []
 
     def Close(self):
-
-        var_consts = self.var_storage_c.RRGetNode().GetConstants("tech.pyri.variable_storage", self.var_storage_c)
-        variable_persistence = var_consts["VariablePersistence"]
-
-        # TODO: use list instead of newlines
-        self.var_storage_c.add_variable3(
-            new_variable_definition(
-                RRN,
-                self.var_storage_c,
-                "globals",
-                self.global_name,
-                "string",
-                RR.VarValue("\n".join(self.image_names), "string"),
-                ["image_sequence"],
-                persistence=variable_persistence["const"],
-                doc="Captured image sequence",
-            ),
-            False,
-        )
+        if len(self.captures) == 0:
+            return
+        defs = []
+        for i, (img, dev_states) in enumerate(self.captures, start=1):
+            name = f"{self.global_name}_capture_{i:02d}"
+            defs += capture_definitions(self.var_storage_c, name, img, dev_states, self.global_name, i)
+        self.captures = []
+        self.var_storage_c.add_variables(defs, False)
 
 
 class CameraViewerService_impl:

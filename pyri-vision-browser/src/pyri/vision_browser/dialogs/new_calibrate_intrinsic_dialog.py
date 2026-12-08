@@ -1,4 +1,5 @@
 from pyri.webui_browser import dialogs
+from .variable_options import first_value, image_sequence_options, variable_options
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -86,11 +87,7 @@ async def do_show_new_camera_calibration_intrinsic_dialog(
             getattr(dialog, "$data").camera_selected = cameras[0]["value"]
 
         db = core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
-        seq_var_names = await db.async_filter_variables("globals", "", ["image_sequence"], None)
-
-        seq_vars = []
-        for v in seq_var_names:
-            seq_vars.append({"value": v, "text": v})
+        seq_vars = await image_sequence_options(db)
         getattr(dialog, "$data").image_sequence_select_options = to_js2(seq_vars)
         if len(seq_vars) > 0:
             getattr(dialog, "$data").image_sequence_selected = seq_vars[0]["value"]

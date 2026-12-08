@@ -1,4 +1,5 @@
 from pyri.webui_browser import dialogs
+from .variable_options import first_value, image_sequence_options, variable_options
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -96,22 +97,15 @@ async def do_show_new_camera_calibration_extrinsic_dialog(
             getattr(dialog, "$data").camera_selected = cameras[0]["value"]
 
         db = core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
-        img_var_names = await db.async_filter_variables("globals", "", ["image"], None)
-
-        img_vars = []
-        for v in img_var_names:
-            img_vars.append({"value": v, "text": v})
+        img_vars = await variable_options(db, "kind:image")
         getattr(dialog, "$data").image_select_options = to_js2(img_vars)
-        if len(img_vars) > 0:
-            getattr(dialog, "$data").image_selected = img_vars[0]["value"]
+        if first_value(img_vars) is not None:
+            getattr(dialog, "$data").image_selected = first_value(img_vars)
 
-        intrins_var_names = await db.async_filter_variables("globals", "", ["camera_calibration_intrinsic"], None)
-        intrins_vars = []
-        for v in intrins_var_names:
-            intrins_vars.append({"value": v, "text": v})
+        intrins_vars = await variable_options(db, "kind:camera_calibration_intrinsic")
         getattr(dialog, "$data").camera_intrinsic_select_options = to_js2(intrins_vars)
-        if len(intrins_vars) > 0:
-            getattr(dialog, "$data").camera_intrinsic_selected = intrins_vars[0]["value"]
+        if first_value(intrins_vars) is not None:
+            getattr(dialog, "$data").camera_intrinsic_selected = first_value(intrins_vars)
 
         cal = [{"value": "chessboard", "text": "chessboard"}]
         getattr(dialog, "$data").calibration_target_select_options = to_js2(cal)
