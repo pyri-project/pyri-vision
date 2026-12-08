@@ -1,5 +1,6 @@
 from typing import List, Dict, Callable, Any
 import importlib.resources
+import asyncio
 import js
 import traceback
 from RobotRaconteur.Client import *
@@ -67,6 +68,25 @@ class PyriCameraListComponent(PyriVue):
 
     def __init__(self):
         super().__init__()
+        self._last_cameras = None
+        self._following = False
+
+    def core_ready(self):
+        super().core_ready()
+        # Keep the table up to date as cameras are added, removed, connected or disconnected
+        self._following = True
+        self.core.create_task(self._follow_cameras())
+
+    def before_destroy(self):
+        super().before_destroy()
+        self._following = False
+
+    async def _follow_cameras(self):
+        # The core keeps the devices states and the device infos up to date. A camera is listed once its device
+        # info has been read.
+        while self._following:
+            self.refresh_cameras_table(force=False)
+            await asyncio.sleep(0.5)
 
     @vue_method
     async def camera_open(self, local_device_name):
@@ -83,9 +103,12 @@ class PyriCameraListComponent(PyriVue):
         pass
 
     @vue_method
-    def refresh_cameras_table(self, *args):
+    def refresh_cameras_table(self, *args, force=True):
         try:
             cameras = util.get_devices_with_type(self.core, "com.robotraconteur.imaging.Camera")
+            if not force and cameras == self._last_cameras:
+                return
+            self._last_cameras = cameras
 
             getattr(self.vue, "$data").cameras = to_js2([{"local_device_name": d} for d in cameras])
         except:
