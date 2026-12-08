@@ -24,6 +24,8 @@ import cv2
 from cv2 import aruco
 
 from pyri.util.service_setup import PyriServiceNodeSetup
+from pyri.util.variable_storage import new_variable_definition
+from pyri.vision.image_sequence import sequence_images
 
 
 def _cv_img_to_rr_display_img(img):
@@ -135,7 +137,7 @@ def _calibrate_camera_intrinsic(images, calibration_target):
     return calib, imgs2, mean_error
 
 
-def _calibrate_camera_extrinsic(intrinsic_calib, image, board, camera_local_device_name):
+def _calibrate_camera_extrinsic(intrinsic_calib, image, board, camera_nickname):
 
     # TODO: verify calibration data
 
@@ -182,7 +184,7 @@ def _calibrate_camera_extrinsic(intrinsic_calib, image, board, camera_local_devi
         frame, mtx, dist, cv2.Rodrigues(R_cam.transpose())[0], -R_cam.transpose() @ p_cam, 0.1
     )
 
-    T = rox.Transform(R_cam, p_cam, "world", camera_local_device_name)
+    T = rox.Transform(R_cam, p_cam, "world", camera_nickname)
 
     geom_util = GeometryUtil()
     cov = np.eye(6) * 1e-5
@@ -210,48 +212,42 @@ class CameraCalibrationService_impl:
         self.service_path = service_path
         self.ctx = ctx
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         pass
 
-    def calibrate_camera_intrinsic(
-        self, camera_local_device_name, image_sequence_global_name, calibration_target, output_global_name
-    ):
+    def calibrate_camera_intrinsic(self, camera_nickname, image_sequence, calibration_target, output_global_name):
 
         var_storage = self.device_manager.get_device_client("variable_storage", 0.1)
 
         var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         if len(output_global_name) > 0:
             if len(var_storage.filter_variables("globals", output_global_name, [])) > 0:
                 raise RR.InvalidOperationException(f"Global {output_global_name} already exists")
 
-        image_sequence = []
+        images = []
+        for image in sequence_images(var_storage, image_sequence):
+            images.append(var_storage.getf_variable_value("globals", image.name).data)
 
-        image_sequence_vars = var_storage.getf_variable_value("globals", image_sequence_global_name)
-        for image_var in image_sequence_vars.data.splitlines():
-            var2 = var_storage.getf_variable_value("globals", image_var)
-            image_sequence.append(var2.data)
-
-        camera_calib, imgs, calibration_error = _calibrate_camera_intrinsic(image_sequence, calibration_target)
+        camera_calib, imgs, calibration_error = _calibrate_camera_intrinsic(images, calibration_target)
 
         if len(output_global_name) > 0:
-            var_storage.add_variable2(
-                "globals",
-                output_global_name,
-                "com.robotraconteur.imaging.camerainfo.CameraCalibration",
-                RR.VarValue(camera_calib, "com.robotraconteur.imaging.camerainfo.CameraCalibration"),
-                ["camera_calibration_intrinsic"],
-                {"device": camera_local_device_name},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                f'Camera "{camera_local_device_name}" intrinsic calibration',
+            var_storage.add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    output_global_name,
+                    "com.robotraconteur.imaging.camerainfo.CameraCalibration",
+                    RR.VarValue(camera_calib, "com.robotraconteur.imaging.camerainfo.CameraCalibration"),
+                    ["kind:camera_calibration_intrinsic"],
+                    persistence=variable_persistence["const"],
+                    doc=f'Camera "{camera_nickname}" intrinsic calibration',
+                ),
                 False,
             )
 
@@ -264,7 +260,7 @@ class CameraCalibrationService_impl:
 
     def calibrate_camera_extrinsic(
         self,
-        camera_local_device_name,
+        camera_nickname,
         camera_intrinsic_calibration_global_name,
         image_global_name,
         origin_calibration_target,
@@ -275,7 +271,6 @@ class CameraCalibrationService_impl:
 
         var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         if len(output_global_name) > 0:
             if len(var_storage.filter_variables("globals", output_global_name, [])) > 0:
@@ -285,7 +280,7 @@ class CameraCalibrationService_impl:
         intrinsic_calib = var_storage.getf_variable_value("globals", camera_intrinsic_calibration_global_name).data
 
         camera_pose1, camera_pose_cov, img, calibration_error = _calibrate_camera_extrinsic(
-            intrinsic_calib, image, origin_calibration_target, camera_local_device_name
+            intrinsic_calib, image, origin_calibration_target, camera_nickname
         )
 
         camera_pose = self._node.NewStructure("com.robotraconteur.geometry.NamedPoseWithCovariance")
@@ -293,18 +288,18 @@ class CameraCalibrationService_impl:
         camera_pose.covariance = camera_pose_cov
 
         if len(output_global_name) > 0:
-            var_storage.add_variable2(
-                "globals",
-                output_global_name,
-                "com.robotraconteur.geometry.NamedPoseWithCovariance",
-                RR.VarValue(camera_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
-                ["camera_calibration_extrinsic"],
-                {"device": camera_local_device_name},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                f'Camera "{camera_local_device_name}" extrinsic calibration',
+            var_storage.add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    output_global_name,
+                    "com.robotraconteur.geometry.NamedPoseWithCovariance",
+                    RR.VarValue(camera_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
+                    ["kind:camera_calibration_extrinsic"],
+                    persistence=variable_persistence["const"],
+                    doc=f'Camera "{camera_nickname}" extrinsic calibration',
+                ),
                 False,
             )
 

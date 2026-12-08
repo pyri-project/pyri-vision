@@ -1,4 +1,5 @@
 from pyri.webui_browser import dialogs
+from .variable_options import first_value, image_sequence_options, variable_options
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -22,7 +23,7 @@ class NewRobotOriginCalibrationDialog:
 
     def handle_create(self, *args):
         try:
-            robot_local_device_name = getattr(self.vue, "$data").robot_selected
+            robot_nickname = getattr(self.vue, "$data").robot_selected
             intrinsic_calib = getattr(self.vue, "$data").camera_intrinsic_selected
             extrinsic_calib = getattr(self.vue, "$data").camera_extrinsic_selected
             image_sequence_global_name = getattr(self.vue, "$data").image_sequence_selected
@@ -48,7 +49,7 @@ class NewRobotOriginCalibrationDialog:
 
             self.core.create_task(
                 do_calibration(
-                    robot_local_device_name,
+                    robot_nickname,
                     intrinsic_calib,
                     extrinsic_calib,
                     image_sequence_global_name,
@@ -131,27 +132,17 @@ async def do_show_new_robot_origin_calibration_dialog(
 
         db = core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
 
-        intrins_var_names = await db.async_filter_variables("globals", "", ["camera_calibration_intrinsic"], None)
-        intrins_vars = []
-        for v in intrins_var_names:
-            intrins_vars.append({"value": v, "text": v})
+        intrins_vars = await variable_options(db, "kind:camera_calibration_intrinsic")
         getattr(dialog, "$data").camera_intrinsic_select_options = to_js2(intrins_vars)
-        if len(intrins_vars) > 0:
-            getattr(dialog, "$data").camera_intrinsic_selected = intrins_vars[0]["value"]
+        if first_value(intrins_vars) is not None:
+            getattr(dialog, "$data").camera_intrinsic_selected = first_value(intrins_vars)
 
-        extrins_var_names = await db.async_filter_variables("globals", "", ["camera_calibration_extrinsic"], None)
-        extrins_vars = []
-        for v in extrins_var_names:
-            extrins_vars.append({"value": v, "text": v})
+        extrins_vars = await variable_options(db, "kind:camera_calibration_extrinsic")
         getattr(dialog, "$data").camera_extrinsic_select_options = to_js2(extrins_vars)
-        if len(extrins_vars) > 0:
-            getattr(dialog, "$data").camera_extrinsic_selected = extrins_vars[0]["value"]
+        if first_value(extrins_vars) is not None:
+            getattr(dialog, "$data").camera_extrinsic_selected = first_value(extrins_vars)
 
-        seq_var_names = await db.async_filter_variables("globals", "", ["image_sequence"], None)
-
-        seq_vars = []
-        for v in seq_var_names:
-            seq_vars.append({"value": v, "text": v})
+        seq_vars = await image_sequence_options(db)
         getattr(dialog, "$data").image_sequence_select_options = to_js2(seq_vars)
         if len(seq_vars) > 0:
             getattr(dialog, "$data").image_sequence_selected = seq_vars[0]["value"]
@@ -201,7 +192,7 @@ def show_new_robot_origin_calibration_dialog(
 
 
 async def do_calibration(
-    robot_local_device_name,
+    robot_nickname,
     intrinsic_calib,
     extrinsic_calib,
     image_sequence_global_name,
@@ -217,7 +208,7 @@ async def do_calibration(
         robot_calib = core.device_manager.get_device_subscription("vision_robot_calibration").GetDefaultClient()
 
         calib_res = await robot_calib.async_calibrate_robot_origin(
-            robot_local_device_name,
+            robot_nickname,
             intrinsic_calib,
             extrinsic_calib,
             image_sequence_global_name,

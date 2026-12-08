@@ -66,10 +66,10 @@ class VisionTemplateMatching_impl(object):
         self.service_path = service_path
         self.ctx = ctx
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         pass
 
     def match_template_stored_image(self, image_global_name, template_global_name, roi):
@@ -84,14 +84,14 @@ class VisionTemplateMatching_impl(object):
 
         return self._do_template_match(template, image, roi)
 
-    def match_template_camera_capture(self, camera_local_device_name, template_global_name, roi):
+    def match_template_camera_capture(self, camera_nickname, template_global_name, roi):
 
         var_storage = self.device_manager.get_device_client("variable_storage", 1)
 
         template_var = var_storage.getf_variable_value("globals", template_global_name)
         template = self._image_util.compressed_image_to_array(template_var.data)
 
-        camera_device = self.device_manager.get_device_client(camera_local_device_name)
+        camera_device = self.device_manager.get_device_client(camera_nickname)
         image_compressed = camera_device.capture_frame_compressed()
         image = self._image_util.compressed_image_to_array(image_compressed)
 
@@ -262,7 +262,7 @@ class VisionTemplateMatching_impl(object):
 
     def match_template_world_pose_camera_capture(
         self,
-        camera_local_device_name,
+        camera_nickname,
         template_global_name,
         camera_calibration_intrinsic,
         camera_calibration_extrinsic,
@@ -272,7 +272,7 @@ class VisionTemplateMatching_impl(object):
 
         var_storage = self.device_manager.get_device_client("variable_storage", 1)
 
-        camera_device = self.device_manager.get_device_client(camera_local_device_name, 1)
+        camera_device = self.device_manager.get_device_client(camera_nickname, 1)
         img_rr = camera_device.capture_frame_compressed()
         image = self._image_util.compressed_image_to_array(img_rr)
 

@@ -1,7 +1,7 @@
 [project]
 
 name = "pyri-vision"
-version = "0.4.0"
+version = "0.5.0"
 description = "PyRI Teach Pendant Vision Plugin"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -50,6 +50,9 @@ pyri-vision-type-adapter = "pyri.vision.device_type_adapter:get_device_type_adap
 
 [project.entry-points."pyri.plugins.sandbox_functions"]
 pyri-vision-sandbox-functions = "pyri.vision.sandbox_functions:get_sandbox_functions_factory"
+
+[project.entry-points."pyri.plugins.variable_tags"]
+pyri-vision-variable-tags = "pyri.vision.variable_tags:get_variable_tags_factory"
 
 [project.entry-points."pyri.plugins.blockly"]
 pyri-vision-plugin-blockly = "pyri.vision.blockly:get_blockly_factory"

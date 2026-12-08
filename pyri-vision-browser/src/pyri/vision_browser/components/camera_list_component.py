@@ -29,26 +29,26 @@ class PyriCameraListComponent(PyriVue):
     cameras = vue_data(lambda: [])
     cameras_columns = vue_data(
         lambda vue: [
-            {"field": "local_device_name", "title": "Camera Device Name"},
+            {"field": "nickname", "title": "Camera Device Name"},
             {
                 "field": "actions",
                 "title": "Actions",
                 "searchable": False,
                 "formatter": lambda a, b, c, d: (
                     """
-                                            <a class="camera_list_open" title="Open Preview" @click="camera_open(c.local_device_name)"><i class="fas fa-2x fa-folder-open"></i></a>&nbsp;
-                                            <a class="camera_list_info" title="Camera Info" @click="camera_info(c.local_device_name)"><i class="fas fa-2x fa-info-circle"></i></a>&nbsp;
+                                            <a class="camera_list_open" title="Open Preview" @click="camera_open(c.nickname)"><i class="fas fa-2x fa-folder-open"></i></a>&nbsp;
+                                            <a class="camera_list_info" title="Camera Info" @click="camera_info(c.nickname)"><i class="fas fa-2x fa-info-circle"></i></a>&nbsp;
                                             """
                 ),
-                # <a class="camera_lest_settings" title="Camera Settings" @click="camera_settings(c.local_device_name)"><i class="fas fa-2x fa-cog"></i></a>
+                # <a class="camera_lest_settings" title="Camera Settings" @click="camera_settings(c.nickname)"><i class="fas fa-2x fa-cog"></i></a>
                 "events": {
                     "click .camera_list_open": js.Function.new(
                         "vue_this",
-                        "return (function (e, value, row, d) { vue_this.camera_open(row.local_device_name); })",
+                        "return (function (e, value, row, d) { vue_this.camera_open(row.nickname); })",
                     )(vue),
                     "click .camera_list_info": js.Function.new(
                         "vue_this",
-                        "return (function (e, value, row, d) { vue_this.camera_info(row.local_device_name); })",
+                        "return (function (e, value, row, d) { vue_this.camera_info(row.nickname); })",
                     )(vue),
                 },
             },
@@ -89,17 +89,17 @@ class PyriCameraListComponent(PyriVue):
             await asyncio.sleep(0.5)
 
     @vue_method
-    async def camera_open(self, local_device_name):
+    async def camera_open(self, nickname):
         from .camera_viewer_component import open_camera_viewer_panel
 
-        await open_camera_viewer_panel(self.core, local_device_name)
+        await open_camera_viewer_panel(self.core, nickname)
 
     @vue_method
-    def camera_info(self, local_device_name):
+    def camera_info(self, nickname):
         pass
 
     @vue_method
-    def camera_settings(self, local_device_name):
+    def camera_settings(self, nickname):
         pass
 
     @vue_method
@@ -110,7 +110,7 @@ class PyriCameraListComponent(PyriVue):
                 return
             self._last_cameras = cameras
 
-            getattr(self.vue, "$data").cameras = to_js2([{"local_device_name": d} for d in cameras])
+            getattr(self.vue, "$data").cameras = to_js2([{"nickname": d} for d in cameras])
         except:
             traceback.print_exc()
 

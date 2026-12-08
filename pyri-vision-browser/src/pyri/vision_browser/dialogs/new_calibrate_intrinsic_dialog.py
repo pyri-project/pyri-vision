@@ -1,4 +1,5 @@
 from pyri.webui_browser import dialogs
+from .variable_options import first_value, image_sequence_options, variable_options
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -22,13 +23,11 @@ class NewCameraIntrinsicCalibrationDialog:
 
     def handle_create(self, *args):
         try:
-            camera_local_device_name = getattr(self.vue, "$data").camera_selected
+            camera_nickname = getattr(self.vue, "$data").camera_selected
             image_sequence_global_name = getattr(self.vue, "$data").image_sequence_selected
             calib_target = getattr(self.vue, "$data").calibration_target_selected
             self.core.create_task(
-                do_calibration(
-                    camera_local_device_name, image_sequence_global_name, calib_target, self.new_name, self.core
-                )
+                do_calibration(camera_nickname, image_sequence_global_name, calib_target, self.new_name, self.core)
             )
         except:
             traceback.print_exc()
@@ -88,11 +87,7 @@ async def do_show_new_camera_calibration_intrinsic_dialog(
             getattr(dialog, "$data").camera_selected = cameras[0]["value"]
 
         db = core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
-        seq_var_names = await db.async_filter_variables("globals", "", ["image_sequence"], None)
-
-        seq_vars = []
-        for v in seq_var_names:
-            seq_vars.append({"value": v, "text": v})
+        seq_vars = await image_sequence_options(db)
         getattr(dialog, "$data").image_sequence_select_options = to_js2(seq_vars)
         if len(seq_vars) > 0:
             getattr(dialog, "$data").image_sequence_selected = seq_vars[0]["value"]
@@ -112,12 +107,12 @@ def show_new_camera_calibration_intrinsic_dialog(
     core.create_task(do_show_new_camera_calibration_intrinsic_dialog(new_name, variable_type, variable_tags, core))
 
 
-async def do_calibration(camera_local_device_name, image_sequence_global_name, calib_target, new_name, core):
+async def do_calibration(camera_nickname, image_sequence_global_name, calib_target, new_name, core):
     try:
         camera_calib = core.device_manager.get_device_subscription("vision_camera_calibration").GetDefaultClient()
 
         calib_res = await camera_calib.async_calibrate_camera_intrinsic(
-            camera_local_device_name, image_sequence_global_name, calib_target, new_name, None
+            camera_nickname, image_sequence_global_name, calib_target, new_name, None
         )
 
     except:

@@ -36,7 +36,7 @@ class PyriCameraViewerComponent(PyriVue):
         importlib.resources.files(__package__).joinpath("camera_viewer_component.html").read_text(encoding="utf-8")
     )
 
-    camera_local_device_name = vue_prop()
+    camera_nickname = vue_prop()
 
     component_info = vue_prop()
 
@@ -47,7 +47,7 @@ class PyriCameraViewerComponent(PyriVue):
 
     def __init__(self):
         super().__init__()
-        self._camera_local_name = None
+        self._camera_nickname = None
         self.viewer_connected = False
         self._destroyed = False
         self._view = None
@@ -55,10 +55,10 @@ class PyriCameraViewerComponent(PyriVue):
     def core_ready(self):
         super().core_ready()
 
-        if self.camera_local_device_name:
-            self._camera_local_name = self.camera_local_device_name
+        if self.camera_nickname:
+            self._camera_nickname = self.camera_nickname
         else:
-            self._camera_local_name = self.component_info.camera_local_device_name
+            self._camera_nickname = self.component_info.camera_nickname
 
         self.core.create_task(self._run_viewer())
 
@@ -117,7 +117,7 @@ class PyriCameraViewerComponent(PyriVue):
                         viewer_service = self.core.device_manager.get_device_subscription(
                             "vision_camera_viewer"
                         ).GetDefaultClient()
-                        viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
+                        viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_nickname, None)
                     img = await viewer_obj.async_capture_frame_preview(None)
                 except Exception as e:
                     # Report each error once, not on every retry. Expected while the camera viewer service connects
@@ -126,7 +126,7 @@ class PyriCameraViewerComponent(PyriVue):
                     if error != last_error:
                         last_error = error
                         if isinstance(e, (RR.ConnectionException, RR.InvalidOperationException)):
-                            print(f"Camera viewer {self._camera_local_name}: waiting: {error}")
+                            print(f"Camera viewer {self._camera_nickname}: waiting: {error}")
                         else:
                             traceback.print_exc()
                     if not isinstance(e, RR.InvalidOperationException):
@@ -157,7 +157,7 @@ class PyriCameraViewerComponent(PyriVue):
                 return
             save_state = self.save_system_state_checked
             viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
-            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
+            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_nickname, None)
             await viewer_obj.async_save_to_globals(global_name, save_state, None)
 
             dialogs.alert(f'Image "{global_name}" saved')
@@ -177,7 +177,7 @@ class PyriCameraViewerComponent(PyriVue):
 
             save_state = self.save_system_state_checked
             viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
-            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_local_name, None)
+            viewer_obj = await viewer_service.async_get_camera_viewer(self._camera_nickname, None)
             self._sequence_gen = await viewer_obj.async_save_sequence_to_globals(global_name, save_state, None)
 
         except:
@@ -227,16 +227,16 @@ def register_vue_components():
     vue_register_component("pyri-camera-viewer", PyriCameraViewerComponent)
 
 
-async def open_camera_viewer_panel(core, camera_local_device_name, parent_panel_id="root"):
+async def open_camera_viewer_panel(core, camera_nickname, parent_panel_id="root"):
 
     from pyri.webui_browser.golden_layout import PyriGoldenLayoutPanelConfig
 
     viewer_panel_config = PyriGoldenLayoutPanelConfig(
         component_type="pyri-camera-viewer",
-        panel_id=f"camera_viewer_{camera_local_device_name}",
-        panel_title=camera_local_device_name,
+        panel_id=f"camera_viewer_{camera_nickname}",
+        panel_title=camera_nickname,
         closeable=True,
-        component_info={"camera_local_device_name": camera_local_device_name},
+        component_info={"camera_nickname": camera_nickname},
     )
 
     await core.layout.add_panel(viewer_panel_config, parent_panel_id)

@@ -37,7 +37,7 @@ object VisionArucoDetectionService
         int32 aruco_id, double aruco_markersize, BoundingBox2D roi)
 
     # camera_calibration null for no pose computation. marker_id = -1 for all ids
-    function ArucoDetectionResult detect_aruco_camera_capture(string camera_local_device_name, \
+    function ArucoDetectionResult detect_aruco_camera_capture(string camera_nickname, \
         string camera_calibration_intrinsic, string camera_calibration_extrinsic, string aruco_dict, \
         int32 aruco_id, double aruco_markersize, BoundingBox2D roi)
 end

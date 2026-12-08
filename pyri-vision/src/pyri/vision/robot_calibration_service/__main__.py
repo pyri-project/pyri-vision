@@ -22,6 +22,8 @@ from . import opencv_aruco_extrinsic_calibration as calibrator
 import cv2
 
 from pyri.util.service_setup import PyriServiceNodeSetup
+from pyri.util.variable_storage import new_variable_definition
+from pyri.vision.image_sequence import sequence_images
 
 
 class CameraRobotCalibrationService_impl(object):
@@ -50,18 +52,18 @@ class CameraRobotCalibrationService_impl(object):
         self.service_path = service_path
         self.ctx = ctx
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         pass
 
     def calibrate_robot_origin(
         self,
-        robot_local_device_name,
+        robot_nickname,
         camera_intrinsic_calibration_global_name,
         camera_extrinsic_calibration_global_name,
-        image_sequence_global_name,
+        image_sequence_name,
         aruco_dict,
         aruco_id,
         aruco_markersize,
@@ -73,7 +75,6 @@ class CameraRobotCalibrationService_impl(object):
 
         var_consts = var_storage.RRGetNode().GetConstants("tech.pyri.variable_storage", var_storage)
         variable_persistence = var_consts["VariablePersistence"]
-        variable_protection_level = var_consts["VariableProtectionLevel"]
 
         if len(output_global_name) > 0:
             if len(var_storage.filter_variables("globals", output_global_name, [])) > 0:
@@ -82,15 +83,16 @@ class CameraRobotCalibrationService_impl(object):
         image_sequence = []
         joint_pos_sequence = []
 
-        image_sequence_vars = var_storage.getf_variable_value("globals", image_sequence_global_name)
-        for image_var in image_sequence_vars.data.splitlines():
-            var2 = var_storage.getf_variable_value("globals", image_var)
+        for image in sequence_images(var_storage, image_sequence_name):
+            var2 = var_storage.getf_variable_value("globals", image.name)
             image_sequence.append(self.image_util.compressed_image_to_array(var2.data))
-            var2_tags = var_storage.getf_variable_attributes("globals", image_var)
-            var2_state_var_name = var2_tags["system_state"]
-            var2_state = var_storage.getf_variable_value("globals", var2_state_var_name)
+            if image.state_name is None:
+                raise RR.InvalidArgumentException(
+                    f"Image {image.name} has no system state: capture the sequence with Save System State"
+                )
+            var2_state = var_storage.getf_variable_value("globals", image.state_name)
             joint_pos = None
-            for s in var2_state.data.devices_states[robot_local_device_name].state:
+            for s in var2_state.data.devices_states[robot_nickname].state:
                 if s.type == "com.robotraconteur.robotics.robot.RobotState":
                     joint_pos = s.state_data.data.joint_position
             assert joint_pos is not None, "Could not find joint position in state sequence"
@@ -105,7 +107,7 @@ class CameraRobotCalibrationService_impl(object):
 
         cam_pose = self.geom_util.named_pose_to_rox_transform(cam_extrinsic_calib.pose)
 
-        robot = self.device_manager.get_device_client(robot_local_device_name, 1)
+        robot = self.device_manager.get_device_client(robot_nickname, 1)
         robot_info = robot.robot_info
         rox_robot = self.robot_util.robot_info_to_rox_robot(robot_info, 0)
 
@@ -121,7 +123,7 @@ class CameraRobotCalibrationService_impl(object):
             dist,
             cam_pose,
             rox_robot,
-            robot_local_device_name,
+            robot_nickname,
         )
 
         robot_pose = self._node.NewStructure("com.robotraconteur.geometry.NamedPoseWithCovariance")
@@ -129,18 +131,18 @@ class CameraRobotCalibrationService_impl(object):
         robot_pose.covariance = robot_pose_cov
 
         if len(output_global_name) > 0:
-            var_storage.add_variable2(
-                "globals",
-                output_global_name,
-                "com.robotraconteur.geometry.NamedPoseWithCovariance",
-                RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
-                ["robot_origin_pose_calibration"],
-                {"device": robot_local_device_name},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                f'Robot "{robot_local_device_name}" origin pose calibration',
+            var_storage.add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    output_global_name,
+                    "com.robotraconteur.geometry.NamedPoseWithCovariance",
+                    RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
+                    ["kind:robot_origin_calibration"],
+                    persistence=variable_persistence["const"],
+                    doc=f'Robot "{robot_nickname}" origin pose calibration',
+                ),
                 False,
             )
 

@@ -1,4 +1,5 @@
 from pyri.webui_browser import dialogs
+from .variable_options import first_value, image_sequence_options, variable_options
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -7,6 +8,7 @@ import numpy as np
 import base64
 from RobotRaconteurCompanion.Util.GeometryUtil import GeometryUtil
 from pyri.webui_browser.util import to_js2
+from pyri.util.variable_storage import new_variable_definition
 
 
 class NewImageRoiDialog:
@@ -39,20 +41,19 @@ class NewImageRoiDialog:
 
             var_consts = RRN.GetConstants("tech.pyri.variable_storage", var_storage)
             variable_persistence = var_consts["VariablePersistence"]
-            variable_protection_level = var_consts["VariableProtectionLevel"]
 
-            await var_storage.async_add_variable2(
-                "globals",
-                self.new_name,
-                "com.robotraconteur.geometry.BoundingBox2D",
-                RR.VarValue(b, "com.robotraconteur.geometry.BoundingBox2D"),
-                ["image_roi"],
-                {},
-                variable_persistence["const"],
-                None,
-                variable_protection_level["read_write"],
-                [],
-                "Image region of interest",
+            await var_storage.async_add_variable3(
+                new_variable_definition(
+                    RRN,
+                    var_storage,
+                    "globals",
+                    self.new_name,
+                    "com.robotraconteur.geometry.BoundingBox2D",
+                    RR.VarValue(b, "com.robotraconteur.geometry.BoundingBox2D"),
+                    ["kind:image_roi"],
+                    persistence=variable_persistence["const"],
+                    doc="Image region of interest",
+                ),
                 False,
                 None,
             )
@@ -157,9 +158,9 @@ class NewImageRoiDialog:
 async def do_show_new_image_roi_dialog(new_name: str, variable_type: str, variable_tags: str, core: "PyriWebUIBrowser"):
     try:
         db = core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
-        img_var_names = await db.async_filter_variables("globals", "", ["image"], None)
+        img_vars = await variable_options(db, "kind:image")
 
-        if len(img_var_names) <= 0:
+        if first_value(img_vars) is None:
             dialogs.alert("No source images available!")
             return
 
@@ -196,13 +197,9 @@ async def do_show_new_image_roi_dialog(new_name: str, variable_type: str, variab
 
         dialog_obj.init_vue(dialog)
 
-        img_vars = []
-        for v in img_var_names:
-            img_vars.append({"value": v, "text": v})
         getattr(dialog, "$data").image_select_options = to_js2(img_vars)
-        if len(img_vars) > 0:
-            getattr(dialog, "$data").image_selected = img_vars[0]["value"]
-            core.create_task(dialog_obj.set_image(img_var_names[0]))
+        getattr(dialog, "$data").image_selected = first_value(img_vars)
+        core.create_task(dialog_obj.set_image(first_value(img_vars)))
     except:
         dialogs.alert(f"Image roi creating failed:\n\n{traceback.format_exc()}")
 
