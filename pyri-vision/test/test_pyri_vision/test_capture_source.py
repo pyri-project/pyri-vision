@@ -1,4 +1,5 @@
-"""The camera viewer's capture source: the camera's data_header.source_info, or the camera device"""
+"""The camera viewer keeps the camera's data_header on a saved image, with the camera device as the source when the
+camera leaves it empty: the variable storage takes the image's source from it"""
 
 import types
 
@@ -22,39 +23,46 @@ def _camera(name="camera1", uid=_CAMERA_UUID):
 
 
 def _header(name, uid):
+    h = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataHeader")
+    h.seqno = 9
     si = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataSourceInfo")
     si.source = IdentifierUtil(RRN).CreateIdentifier(name, uid)
     si.source_config_nonce = "n1"
     si.source_params = {}
     si.extended = {}
-    return types.SimpleNamespace(source_info=si)
+    h.source_info = si
+    return h
 
 
-def _source_info(camera, header):
+def _data_header(camera, header):
     viewer = CameraViewer_impl.__new__(CameraViewer_impl)
-    return viewer._source_info(camera, header)
+    return viewer._data_header(camera, header)
 
 
-def _uuid(ident):
-    return bytes(ident.uuid[0]["uuid_bytes"]).hex()
+def _source(header):
+    s = header.source_info.source
+    return s.name, bytes(s.uuid[0]["uuid_bytes"]).hex()
 
 
-def test_source_from_header():
-    si = _source_info(_camera(), _header("sensor", _HEADER_UUID))
-    assert si.source.name == "sensor" and _uuid(si.source) == _HEADER_UUID.replace("-", "")
+def test_header_with_source_kept():
+    h = _data_header(_camera(), _header("sensor", _HEADER_UUID))
+    assert _source(h) == ("sensor", _HEADER_UUID.replace("-", "")) and h.seqno == 9
 
 
-def test_source_from_camera_device():
-    # No header, or a header whose source is empty: the camera device, keeping the header's other fields
-    si = _source_info(_camera(), None)
-    assert si.source.name == "camera1" and _uuid(si.source) == _CAMERA_UUID.replace("-", "")
-    si = _source_info(_camera(), _header("", None))
-    assert si.source.name == "camera1" and si.source_config_nonce == "n1"
+def test_camera_device_as_source():
+    # A header whose source is empty: the camera device, keeping the header's other fields
+    h = _data_header(_camera(), _header("", None))
+    assert _source(h) == ("camera1", _CAMERA_UUID.replace("-", ""))
+    assert h.seqno == 9 and h.source_info.source_config_nonce == "n1"
+    # No header: a new one, naming the camera device
+    h = _data_header(_camera(), None)
+    assert _source(h) == ("camera1", _CAMERA_UUID.replace("-", "")) and h.seqno == 0
 
 
 def test_no_source():
     camera = _camera("", None)
-    assert _source_info(camera, None) is None
+    assert _data_header(camera, None) is None
     broken = types.SimpleNamespace()  # device_info can't be read
-    assert _source_info(broken, None) is None
-    assert not np.any(_source_info(camera, _header("", None)).source.uuid["uuid_bytes"])
+    assert _data_header(broken, None) is None
+    h = _data_header(camera, _header("", None))
+    assert not np.any(h.source_info.source.uuid["uuid_bytes"])
