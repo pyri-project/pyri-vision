@@ -56,10 +56,10 @@ class VisionArucoDetection_impl(object):
         self.service_path = service_path
         self.ctx = ctx
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         pass
 
     def _do_aruco_detection(
@@ -217,7 +217,7 @@ class VisionArucoDetection_impl(object):
 
     def detect_aruco_camera_capture(
         self,
-        camera_local_device_name,
+        camera_nickname,
         camera_calibration_intrinsic,
         camera_calibration_extrinsic,
         aruco_dict,
@@ -232,7 +232,7 @@ class VisionArucoDetection_impl(object):
         if len(camera_calibration_extrinsic) == 0:
             camera_calibration_extrinsic = None
 
-        camera_device = self.device_manager.get_device_client(camera_local_device_name, 1)
+        camera_device = self.device_manager.get_device_client(camera_nickname, 1)
         img_rr = camera_device.capture_frame_compressed()
         img = self._image_util.compressed_image_to_array(img_rr)
 

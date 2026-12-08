@@ -214,14 +214,14 @@ class CameraViewerService_impl:
             self._viewers[camera_name] = viewer
             return viewer, "tech.pyri.vision.viewer.CameraViewer"
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         with self._lock:
-            if local_device_name in self._viewers:
-                service_path = self._viewers[local_device_name].service_path
-                del self._viewers[local_device_name]
+            if nickname in self._viewers:
+                service_path = self._viewers[nickname].service_path
+                del self._viewers[nickname]
                 try:
                     self.ctx.ReleaseServicePath(service_path)
                 except:

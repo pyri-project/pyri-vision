@@ -50,15 +50,15 @@ class CameraRobotCalibrationService_impl(object):
         self.service_path = service_path
         self.ctx = ctx
 
-    def _device_added(self, local_device_name):
+    def _device_added(self, nickname):
         pass
 
-    def _device_removed(self, local_device_name):
+    def _device_removed(self, nickname):
         pass
 
     def calibrate_robot_origin(
         self,
-        robot_local_device_name,
+        robot_nickname,
         camera_intrinsic_calibration_global_name,
         camera_extrinsic_calibration_global_name,
         image_sequence_global_name,
@@ -90,7 +90,7 @@ class CameraRobotCalibrationService_impl(object):
             var2_state_var_name = var2_tags["system_state"]
             var2_state = var_storage.getf_variable_value("globals", var2_state_var_name)
             joint_pos = None
-            for s in var2_state.data.devices_states[robot_local_device_name].state:
+            for s in var2_state.data.devices_states[robot_nickname].state:
                 if s.type == "com.robotraconteur.robotics.robot.RobotState":
                     joint_pos = s.state_data.data.joint_position
             assert joint_pos is not None, "Could not find joint position in state sequence"
@@ -105,7 +105,7 @@ class CameraRobotCalibrationService_impl(object):
 
         cam_pose = self.geom_util.named_pose_to_rox_transform(cam_extrinsic_calib.pose)
 
-        robot = self.device_manager.get_device_client(robot_local_device_name, 1)
+        robot = self.device_manager.get_device_client(robot_nickname, 1)
         robot_info = robot.robot_info
         rox_robot = self.robot_util.robot_info_to_rox_robot(robot_info, 0)
 
@@ -121,7 +121,7 @@ class CameraRobotCalibrationService_impl(object):
             dist,
             cam_pose,
             rox_robot,
-            robot_local_device_name,
+            robot_nickname,
         )
 
         robot_pose = self._node.NewStructure("com.robotraconteur.geometry.NamedPoseWithCovariance")
@@ -135,12 +135,12 @@ class CameraRobotCalibrationService_impl(object):
                 "com.robotraconteur.geometry.NamedPoseWithCovariance",
                 RR.VarValue(robot_pose, "com.robotraconteur.geometry.NamedPoseWithCovariance"),
                 ["robot_origin_pose_calibration"],
-                {"device": robot_local_device_name},
+                {"device": robot_nickname},
                 variable_persistence["const"],
                 None,
                 variable_protection_level["read_write"],
                 [],
-                f'Robot "{robot_local_device_name}" origin pose calibration',
+                f'Robot "{robot_nickname}" origin pose calibration',
                 False,
             )
 

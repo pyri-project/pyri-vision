@@ -22,7 +22,7 @@ class NewRobotOriginCalibrationDialog:
 
     def handle_create(self, *args):
         try:
-            robot_local_device_name = getattr(self.vue, "$data").robot_selected
+            robot_nickname = getattr(self.vue, "$data").robot_selected
             intrinsic_calib = getattr(self.vue, "$data").camera_intrinsic_selected
             extrinsic_calib = getattr(self.vue, "$data").camera_extrinsic_selected
             image_sequence_global_name = getattr(self.vue, "$data").image_sequence_selected
@@ -48,7 +48,7 @@ class NewRobotOriginCalibrationDialog:
 
             self.core.create_task(
                 do_calibration(
-                    robot_local_device_name,
+                    robot_nickname,
                     intrinsic_calib,
                     extrinsic_calib,
                     image_sequence_global_name,
@@ -201,7 +201,7 @@ def show_new_robot_origin_calibration_dialog(
 
 
 async def do_calibration(
-    robot_local_device_name,
+    robot_nickname,
     intrinsic_calib,
     extrinsic_calib,
     image_sequence_global_name,
@@ -217,7 +217,7 @@ async def do_calibration(
         robot_calib = core.device_manager.get_device_subscription("vision_robot_calibration").GetDefaultClient()
 
         calib_res = await robot_calib.async_calibrate_robot_origin(
-            robot_local_device_name,
+            robot_nickname,
             intrinsic_calib,
             extrinsic_calib,
             image_sequence_global_name,

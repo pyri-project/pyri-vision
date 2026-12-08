@@ -22,13 +22,13 @@ class NewCameraExtrinsicCalibrationDialog:
 
     def handle_create(self, *args):
         try:
-            camera_local_device_name = getattr(self.vue, "$data").camera_selected
+            camera_nickname = getattr(self.vue, "$data").camera_selected
             intrins_global_name = getattr(self.vue, "$data").camera_intrinsic_selected
             image_global_name = getattr(self.vue, "$data").image_selected
             calib_target = getattr(self.vue, "$data").calibration_target_selected
             self.core.create_task(
                 do_calibration(
-                    camera_local_device_name,
+                    camera_nickname,
                     intrins_global_name,
                     image_global_name,
                     calib_target,
@@ -128,14 +128,12 @@ def show_new_camera_calibration_extrinsic_dialog(
     core.create_task(do_show_new_camera_calibration_extrinsic_dialog(new_name, variable_type, variable_tags, core))
 
 
-async def do_calibration(
-    camera_local_device_name, intrins_calib_global_name, image_global_name, calib_target, new_name, core
-):
+async def do_calibration(camera_nickname, intrins_calib_global_name, image_global_name, calib_target, new_name, core):
     try:
         camera_calib = core.device_manager.get_device_subscription("vision_camera_calibration").GetDefaultClient()
 
         calib_res = await camera_calib.async_calibrate_camera_extrinsic(
-            camera_local_device_name, intrins_calib_global_name, image_global_name, calib_target, new_name, None
+            camera_nickname, intrins_calib_global_name, image_global_name, calib_target, new_name, None
         )
 
     except:

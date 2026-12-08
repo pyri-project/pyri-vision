@@ -30,10 +30,10 @@ object CameraCalibrationService
 
     property DeviceInfo device_info [readonly,nolock]
 
-    function CameraCalibrateIntrinsicResult calibrate_camera_intrinsic(string camera_local_device_name, \
+    function CameraCalibrateIntrinsicResult calibrate_camera_intrinsic(string camera_nickname, \
         string image_sequence_global_name, string calibration_target, string output_global_name)
 
-    function CameraCalibrateExtrinsicResult calibrate_camera_extrinsic(string camera_local_device_name, \
+    function CameraCalibrateExtrinsicResult calibrate_camera_extrinsic(string camera_nickname, \
         string camera_intrinsic_calibration_global_name, string image_global_name, \
         string origin_calibration_target, string output_global_name)
 end

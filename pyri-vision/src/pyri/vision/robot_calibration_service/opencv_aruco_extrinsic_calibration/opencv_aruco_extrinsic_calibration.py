@@ -30,7 +30,7 @@ def calibrate(
     dist,
     cam_pose,
     rox_robot,
-    robot_local_device_name,
+    robot_nickname,
 ):
     """Apply extrinsic camera calibration operation for images in the given directory path
     using opencv aruco marker detection, the extrinsic marker poses given in a json file,
@@ -119,7 +119,7 @@ def calibrate(
     )  # Draw Axis
     imgs_out.append(img_out)
 
-    rox_transform_cam2base = rox.Transform(R_cam2base, T_cam2base, cam_pose.parent_frame_id, robot_local_device_name)
+    rox_transform_cam2base = rox.Transform(R_cam2base, T_cam2base, cam_pose.parent_frame_id, robot_nickname)
     rox_transform_world2base = cam_pose * rox_transform_cam2base
 
     # R_base2cam = R_cam2base.T
