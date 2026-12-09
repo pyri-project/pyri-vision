@@ -68,9 +68,7 @@ def test_no_source():
     assert not np.any(h.source_info.source.uuid["uuid_bytes"])
 
 
-# _capture: the camera's own PNG when its compressed capture is one, else a PNG made from capture_frame
-
-_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# _capture: the camera's compressed capture, stored as the camera made it, never capture_frame
 
 
 def _image_info(encoding, header):
@@ -96,60 +94,22 @@ class _FakeCamera:
         return img
 
     def capture_frame(self):
+        # An uncompressed frame from a real camera is too large to transport
         self.calls.append("frame")
-        img = RRN.NewStructure("com.robotraconteur.image.Image")
-        img.image_info = _image_info(0x1002, _header("sensor", _HEADER_UUID))  # bgr888
-        img.data = np.arange(12, dtype=np.uint8)
-        return img
+        raise AssertionError("the camera viewer must not ask for an uncompressed frame")
 
 
 def _viewer(camera):
-    from RobotRaconteurCompanion.Util.ImageUtil import ImageUtil
-
     viewer = CameraViewer_impl.__new__(CameraViewer_impl)
     viewer._camera_sub = types.SimpleNamespace(GetDefaultClient=lambda: camera)
-    viewer._image_util = ImageUtil()
     return viewer
 
 
-def test_capture_uses_the_cameras_png():
-    png = _PNG_SIGNATURE + b"rest of the camera's png"
-    camera = _FakeCamera(png)
+def test_capture_stores_the_cameras_compressed_image():
+    jpeg = b"\xff\xd8\xff\xe0 the camera's jpeg"
+    camera = _FakeCamera(jpeg)
     img, states = _viewer(camera)._capture(False)
     assert states is None
-    assert camera.calls == ["compressed"]
-    assert img.data.tobytes() == png  # stored as the camera made it
+    assert camera.calls == ["compressed"]  # never capture_frame
+    assert img.data.tobytes() == jpeg  # stored as the camera made it
     assert img.image_info.data_header.seqno == 9 and _source(img.image_info.data_header)[0] == "sensor"
-
-
-def test_capture_uses_the_cameras_jpeg():
-    # The camera drivers send lossless JPEG, which is stored as the camera made it
-    jpeg = b"\xff\xd8\xff\xc3 a lossless jpeg"
-    camera = _FakeCamera(jpeg)
-    img, _ = _viewer(camera)._capture(False)
-    assert camera.calls == ["compressed"]
-    assert img.data.tobytes() == jpeg
-
-
-def test_capture_converts_when_compressed_is_unknown():
-    camera = _FakeCamera(b"GIF89a not a format the viewers read")
-    viewer = _viewer(camera)
-    img, _ = viewer._capture(False)
-    assert camera.calls == ["compressed", "frame"]
-    assert img.data.tobytes().startswith(_PNG_SIGNATURE)
-    assert img.image_info.data_header.seqno == 9  # capture_frame's header kept
-    # The viewer remembers: the next capture goes straight to capture_frame
-    viewer._capture(False)
-    assert camera.calls == ["compressed", "frame", "frame"]
-
-
-def test_capture_without_compressed_capture():
-    camera = _FakeCamera(b"")
-
-    def fail():
-        raise RR.OperationFailedException("not supported")
-
-    camera.capture_frame_compressed = fail
-    img, _ = _viewer(camera)._capture(False)
-    assert camera.calls == ["frame"]
-    assert img.data.tobytes().startswith(_PNG_SIGNATURE)
