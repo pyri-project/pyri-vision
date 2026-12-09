@@ -122,8 +122,17 @@ def test_capture_uses_the_cameras_png():
     assert img.image_info.data_header.seqno == 9 and _source(img.image_info.data_header)[0] == "sensor"
 
 
-def test_capture_converts_when_compressed_is_not_png():
-    camera = _FakeCamera(b"\xff\xd8\xff\xe0 a jpeg")
+def test_capture_uses_the_cameras_jpeg():
+    # The camera drivers send lossless JPEG, which is stored as the camera made it
+    jpeg = b"\xff\xd8\xff\xc3 a lossless jpeg"
+    camera = _FakeCamera(jpeg)
+    img, _ = _viewer(camera)._capture(False)
+    assert camera.calls == ["compressed"]
+    assert img.data.tobytes() == jpeg
+
+
+def test_capture_converts_when_compressed_is_unknown():
+    camera = _FakeCamera(b"GIF89a not a format the viewers read")
     viewer = _viewer(camera)
     img, _ = viewer._capture(False)
     assert camera.calls == ["compressed", "frame"]
