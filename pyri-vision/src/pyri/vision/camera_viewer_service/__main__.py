@@ -28,6 +28,8 @@ class CameraViewer_impl:
         self._camera_sub.ClientConnected += self._client_connected
         self._parent = parent
         self._image_util = ImageUtil()
+        # Whether the camera's capture_frame_compressed gives a PNG (None: not known yet). See _capture_png
+        self._compressed_png = None
 
         try:
             c = self._camera_sub.GetDefaultClient()
@@ -39,6 +41,8 @@ class CameraViewer_impl:
         self._camera_sub_preview_sub = None
 
     def _client_connected(self, sub, subscription_id, c):
+        # Maybe another camera: find out again whether its compressed capture is a PNG
+        self._compressed_png = None
         try:
             c.start_streaming()
         except:
@@ -79,15 +83,31 @@ class CameraViewer_impl:
         """Capture a frame (PNG, keeping the camera's data_header, which says where it came from), and the system
         state if save_system_state"""
         camera = self._camera_sub.GetDefaultClient()
-        img1 = camera.capture_frame()
-        img2 = self._image_util.image_to_array(img1)
-        img = self._image_util.array_to_compressed_image_png(img2)
-        img.image_info.data_header = self._data_header(camera, getattr(img1.image_info, "data_header", None))
+        img = self._capture_png(camera)
+        img.image_info.data_header = self._data_header(camera, getattr(img.image_info, "data_header", None))
         dev_states = None
         if save_system_state:
             devices_states_c = self._parent.device_manager.get_device_client("devices_states", 0.1)
             dev_states, _ = devices_states_c.devices_states.PeekInValue()
         return img, dev_states
+
+    def _capture_png(self, camera):
+        """A CompressedImage with a PNG of a new frame, and the camera's data_header. The camera's own compressed
+        capture when it is a PNG, stored as the camera made it. Otherwise (a JPEG, which is lossy, or no compressed
+        capture) a PNG made from capture_frame, remembered so that such a camera isn't asked twice per capture"""
+        if getattr(self, "_compressed_png", None) is not False:
+            try:
+                img = camera.capture_frame_compressed()
+            except Exception:
+                img = None
+            if img is not None and bytes(np.asarray(img.data, dtype=np.uint8)[:8]) == _PNG_SIGNATURE:
+                self._compressed_png = True
+                return img
+            self._compressed_png = False
+        img1 = camera.capture_frame()
+        img = self._image_util.array_to_compressed_image_png(self._image_util.image_to_array(img1))
+        img.image_info.data_header = getattr(img1.image_info, "data_header", None)
+        return img
 
     def _data_header(self, camera, header):
         """The camera's data_header, for the saved image. The variable storage takes the image's source from its
@@ -135,6 +155,9 @@ class CameraViewer_impl:
 
     def save_sequence_to_globals(self, global_name, save_system_state):
         return SaveSequenceToGlobalsGenerator(self, global_name, save_system_state)
+
+
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def _identifier_known(ident):
