@@ -4,8 +4,9 @@ import importlib.resources
 import js
 import traceback
 from RobotRaconteur.Client import *
-from pyri.webui_browser import util
+from pyri.webui_browser import util, name_items, name_sources
 from pyri.webui_browser.util import to_js2
+from ..dialogs.variable_options import image_sequence_options
 from pyri.webui_browser.pyri_vue import (
     PyriVue,
     VueComponent,
@@ -149,11 +150,23 @@ class PyriCameraViewerComponent(PyriVue):
         except:
             traceback.print_exc()
 
+    async def _new_name(self, title, existing):
+        """Ask for the name of a new capture, listing the existing ones: the camera viewer doesn't replace them"""
+        names = {i["name"] for i in existing}
+        while True:
+            name = await dialogs.select_name(
+                title, existing, new_name_regex=name_items.NAME_REGEX, new_name_hint=name_items.NAME_HINT
+            )
+            if name is None or name not in names:
+                return name
+            await dialogs.alert(f"'{name}' already exists. Enter a new name, or delete it in Globals first.")
+
     @vue_method
     async def save_to_globals(self, *args):
         try:
-            global_name = await dialogs.prompt("global name")
-            if global_name is None or global_name == "":
+            existing = await name_sources.global_items(self.core, tags=["kind:image"])
+            global_name = await self._new_name("Image name (the existing images are listed)", existing)
+            if global_name is None:
                 return
             save_state = self.save_system_state_checked
             viewer_service = self.core.device_manager.get_device_subscription("vision_camera_viewer").GetDefaultClient()
@@ -168,8 +181,10 @@ class PyriCameraViewerComponent(PyriVue):
     @vue_method
     async def save_sequence_to_globals(self, *args):
         try:
-            global_name = await dialogs.prompt("global name")
-            if global_name is None or global_name == "":
+            db = self.core.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
+            existing = [{"name": o["value"]} for o in await image_sequence_options(db)]
+            global_name = await self._new_name("Image sequence name (the existing sequences are listed)", existing)
+            if global_name is None:
                 return
             self.capturing_sequence = True
             self.captured_sequence_count = 0
