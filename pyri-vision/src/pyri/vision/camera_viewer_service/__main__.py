@@ -10,7 +10,6 @@ import importlib.resources as resources
 from RobotRaconteurCompanion.Util.InfoFileLoader import InfoFileLoader
 from RobotRaconteurCompanion.Util.AttributesUtil import AttributesUtil
 from RobotRaconteurCompanion.Util.RobotUtil import RobotUtil
-from RobotRaconteurCompanion.Util.ImageUtil import ImageUtil
 
 import time
 import threading
@@ -27,7 +26,6 @@ class CameraViewer_impl:
         self._camera_sub = camera_sub
         self._camera_sub.ClientConnected += self._client_connected
         self._parent = parent
-        self._image_util = ImageUtil()
 
         try:
             c = self._camera_sub.GetDefaultClient()
@@ -76,15 +74,46 @@ class CameraViewer_impl:
         raise RR.InvalidOperationException("No image available")
 
     def _capture(self, save_system_state):
-        """Capture a frame (PNG), and the system state if save_system_state"""
-        img1 = self._camera_sub.GetDefaultClient().capture_frame()
-        img2 = self._image_util.image_to_array(img1)
-        img = self._image_util.array_to_compressed_image_png(img2)
+        """Capture a frame and the system state if save_system_state. The frame is the camera's own compressed
+        capture (the camera drivers send JPEG), stored as the camera made it: an uncompressed frame from a real
+        camera is too large to transport. It keeps the camera's data_header, which says where it came from"""
+        camera = self._camera_sub.GetDefaultClient()
+        img = camera.capture_frame_compressed()
+        img.image_info.data_header = self._data_header(camera, getattr(img.image_info, "data_header", None))
         dev_states = None
         if save_system_state:
             devices_states_c = self._parent.device_manager.get_device_client("devices_states", 0.1)
             dev_states, _ = devices_states_c.devices_states.PeekInValue()
         return img, dev_states
+
+    def _data_header(self, camera, header):
+        """The camera's data_header, for the saved image. The variable storage takes the image's source from its
+        source_info: if the camera leaves the source empty (or sends no header), it is set to the camera device
+        (device_info.device)"""
+        si = header.source_info if header is not None else None
+        if si is not None and si.source is not None and _identifier_known(si.source):
+            return header
+        try:
+            device = camera.device_info.device
+        except Exception:
+            traceback.print_exc()
+            return header
+        if device is None or not _identifier_known(device):
+            return header
+        # The standard types are registered on every PyRI service node (PyriServiceNodeSetup)
+        if header is None:
+            header = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataHeader")
+            header.ts = np.zeros((1,), dtype=RRN.GetPodDType("com.robotraconteur.datetime.TimeSpec2"))
+            header.seqno = 0
+        if si is None:
+            si = RRN.NewStructure("com.robotraconteur.sensordata.SensorDataSourceInfo")
+            si.source_world_pose = np.zeros((1,), dtype=RRN.GetNamedArrayDType("com.robotraconteur.geometry.Pose"))
+            si.source_config_nonce = ""
+            si.source_params = {}
+            si.extended = {}
+            header.source_info = si
+        si.source = device
+        return header
 
     def _var_storage(self):
         return self._parent.device_manager.get_device_client("variable_storage", 0.1)
@@ -103,6 +132,13 @@ class CameraViewer_impl:
 
     def save_sequence_to_globals(self, global_name, save_system_state):
         return SaveSequenceToGlobalsGenerator(self, global_name, save_system_state)
+
+
+def _identifier_known(ident):
+    """Whether an Identifier names something: a name, or a uuid that is not all zero"""
+    if ident.name:
+        return True
+    return ident.uuid is not None and bool(np.any(ident.uuid["uuid_bytes"]))
 
 
 def capture_definitions(var_storage, name, img, dev_states, sequence, index):
