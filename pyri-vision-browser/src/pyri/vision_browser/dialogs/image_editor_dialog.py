@@ -194,6 +194,8 @@ class ImageEditorDialog:
                 "selectionStyle": {"cornerSize": 16, "rotatingPointOffset": 40},
             }
             self.editor = js.tui.ImageEditor.new(el, to_js2(options))
+            # For scripts and tests, as the camera view's pyriImageView
+            el.pyriImageEditor = self.editor
             result = await self.editor.loadImageFromURL(self.image_url, "image")
             ui = getattr(self.editor, "ui", None)
             if ui is not None:
