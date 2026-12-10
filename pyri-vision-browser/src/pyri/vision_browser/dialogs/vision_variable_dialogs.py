@@ -1,4 +1,4 @@
-from typing import List, Dict, Callable, Any, Tuple
+from typing import List, Dict, Callable, Any, Optional, Tuple
 from pyri.webui_browser.plugins.variable_dialog import (
     PyriWebUIBrowserVariableDialogInfo,
     PyriWebUIBrowserVariableDialogPluginFactory,
@@ -10,6 +10,11 @@ from .new_calibrate_extrinsic_dialog import show_new_camera_calibration_extrinsi
 from .new_calibrate_robot_origin_dialog import show_new_robot_origin_calibration_dialog
 from .new_image_template_dialog import show_new_image_template_dialog
 from .new_image_roi_dialog import show_new_image_roi_dialog
+from .image_editor_dialog import show_edit_image_dialog, show_new_image_dialog
+from .image_util import COMPRESSED_IMAGE
+
+# The image tags whose variables the image editor opens. Any CompressedImage opens in it, these first
+_IMAGE_EDIT_TAGS = ("kind:image", "kind:image_template")
 
 _variable_dialog_infos = {
     (
@@ -41,6 +46,13 @@ _variable_dialog_infos = {
         "com.robotraconteur.geometry.NamedPoseWithCovariance",
         ["kind:robot_origin_calibration"],
         "Robot Origin Pose Calibration",
+    ),
+    ("com.robotraconteur.image.CompressedImage", ("image")): PyriWebUIBrowserVariableDialogInfo(
+        "image",
+        "Image",
+        "com.robotraconteur.image.CompressedImage",
+        ["kind:image"],
+        "Image, drawn or edited in the image editor",
     ),
     ("com.robotraconteur.image.CompressedImage", ("image_template")): PyriWebUIBrowserVariableDialogInfo(
         "image_template",
@@ -96,12 +108,23 @@ class PyriVisionWebUIBrowserVariableDialogPluginFactory(PyriWebUIBrowserVariable
         if variable_type == "com.robotraconteur.geometry.BoundingBox2D" and "kind:image_roi" in variable_tags:
             show_new_image_roi_dialog(new_name, variable_type, variable_tags, core)
             return
+        if variable_type == COMPRESSED_IMAGE and "kind:image" in variable_tags:
+            show_new_image_dialog(new_name, variable_type, variable_tags, core)
+            return
         assert False, "Invalid new variable dialog type requested"
+
+    def get_variable_edit_priority(self, variable_type: str, variable_tags: List[str]) -> Optional[int]:
+        # Only images have an edit dialog
+        if variable_type != COMPRESSED_IMAGE:
+            return None
+        return sum(1 for t in _IMAGE_EDIT_TAGS if t in variable_tags)
 
     def show_variable_edit_dialog(
         self, variable_name: str, variable_type: str, variable_tags: List[str], core: "PyriWebUIBrowser"
     ) -> None:
-        raise NotImplementedError()
+        if variable_type != COMPRESSED_IMAGE:
+            raise NotImplementedError()
+        show_edit_image_dialog(variable_name, core)
 
 
 def get_webui_browser_variable_dialog_factory():

@@ -1,5 +1,6 @@
 from pyri.webui_browser import dialogs
 from .variable_options import first_value, image_sequence_options, variable_options
+from .image_util import compressed_image_data_url
 import js
 from RobotRaconteur.Client import *
 import importlib.resources
@@ -132,15 +133,11 @@ class NewImageRoiDialog:
         try:
             db = self.device_manager.get_device_subscription("variable_storage").GetDefaultClient()
             img1 = await db.async_getf_variable_value("globals", image_global_name, None)
-            img = img1.data
-            d_encoded = str(base64.b64encode(img.data))[2:-1]
-            if np.array_equal(img.data[0:3], np.array([0xFF, 0xD8, 0xFF], dtype=np.uint8)):
-                img_src = "data:image/jpeg;base64," + d_encoded
-            elif np.array_equal(img.data[0:3], np.array([0x89, 0x50, 0x4E], dtype=np.uint8)):
-                img_src = "data:image/png;base64," + d_encoded
-            else:
-                dialogs.alert("Invalid image magic")
-                raise Exception("Invalid image magic")
+            try:
+                img_src = compressed_image_data_url(img1.data)
+            except ValueError as e:
+                dialogs.alert(str(e))
+                raise
             if self.cropper is None:
                 img_el = js.document.getElementById("roi_select_image")
                 img_el.src = img_src

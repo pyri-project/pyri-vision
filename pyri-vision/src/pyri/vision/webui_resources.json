@@ -20,6 +20,27 @@
       ],
       "tarball": "https://registry.npmjs.org/pixi.js/-/pixi.js-8.23.0.tgz",
       "integrity": "sha512-RkWSwo+mAR0d7MKnJ20IjKkWGPdFh1C0adBRYYLa+SGdxTfbrr6RnQyZZRwjBaG/bDAIQqgBcTBbiNsN6iKFVQ=="
+    },
+    {
+      "name": "tui-color-picker",
+      "version": "2.2.8",
+      "files": [
+        "dist/tui-color-picker.min.js",
+        "dist/tui-color-picker.min.css"
+      ],
+      "tarball": "https://registry.npmjs.org/tui-color-picker/-/tui-color-picker-2.2.8.tgz",
+      "integrity": "sha512-q5sE9NQ5NR9lYpilYjcI7Sdv0KCogo+W8fZY+AYTj/HYg+9fscYy3UuJ6UQiV1bF+ARCLwFRWC8UcOt9kuUctQ=="
+    },
+    {
+      "name": "tui-image-editor",
+      "version": "3.15.3",
+      "files": [
+        "dist/tui-image-editor.min.js",
+        "dist/tui-image-editor.min.css",
+        "dist/svg/*"
+      ],
+      "tarball": "https://registry.npmjs.org/tui-image-editor/-/tui-image-editor-3.15.3.tgz",
+      "integrity": "sha512-7B5YUxe2eSSh+8YrlREmjqkgeFFKrVkdy0D/G0dWCJIQ2WLPQ/Bkm02WXQeWJiFPzgvargZjn7eAe80p3qBHPQ=="
     }
   ]
 }
