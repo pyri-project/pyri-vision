@@ -17,6 +17,18 @@ Demo videos:
 
 This package contains Blockly blocks and PyRI sandbox functions for computer vision operations. See [vision_blocks_functions.md](doc/vision_blocks_functions.md) for more information.
 
+## Image Files
+
+`pyri-vision` adds the `png` and `jpeg` variable file formats (a `pyri.plugins.variable_format` plugin) to the variable storage service, so image globals can be exported and imported as image files: in the WebUI's Globals panel (Export, Import), with `pyri-cli globals export|import`, and in VS Code.
+
+* Export writes a `com.robotraconteur.image.CompressedImage` that already holds the format's data unchanged; other images (also an uncompressed `com.robotraconteur.image.Image`) are encoded with OpenCV. The `quality` option sets the JPEG quality (default 95).
+* Import makes a `CompressedImage` with the file's data unchanged (tagged `kind:image`), or an uncompressed `Image` (`bgr888`, `bgra8888`, `mono8` or `mono16`) when that datatype is given.
+
+```
+pyri-cli globals export capture1.png --name capture1
+pyri-cli globals import photo.jpg --as photo
+```
+
 ## Services
 
 `pyri-vision` provides five services:

@@ -1,0 +1,36 @@
+<template>
+    <div>
+        <b-modal
+            id="pyri_image_editor"
+            :title="title"
+            @shown="handle_shown"
+            @hide="handle_hide"
+            @hidden="handle_hidden"
+            no-close-on-backdrop
+            modal-class="modal-fullscreen2 pyri-image-editor-modal"
+            body-class="p-0"
+        >
+            <div class="pyri-image-editor-host" style="height: 100%; min-height: calc(100vh - 12rem); position: relative; background: #1e1e1e">
+                <div id="pyri_image_editor_el" class="pyri-image-editor" style="width: 100%; height: 100%; position: absolute; inset: 0"></div>
+            </div>
+            <template #modal-footer>
+                <div class="d-flex align-items-center w-100" style="gap: 0.5rem">
+                    <span class="text-muted pyri-image-editor-size">{{ size_text }}</span>
+                    <div class="flex-grow-1"></div>
+                    <label for="pyri_image_editor_format" class="mb-0">Save as</label>
+                    <b-form-select
+                        id="pyri_image_editor_format"
+                        class="pyri-image-editor-format"
+                        v-model="save_format"
+                        :options="format_options"
+                        size="sm"
+                        style="width: auto"
+                    ></b-form-select>
+                    <b-button class="pyri-image-editor-cancel" variant="secondary" :disabled="busy" @click="handle_cancel">Cancel</b-button>
+                    <b-button v-if="!is_new" class="pyri-image-editor-save-new" variant="outline-primary" :disabled="busy || !ready" @click="handle_save_new">Save as New...</b-button>
+                    <b-button class="pyri-image-editor-save" variant="primary" :disabled="busy || !ready" @click="handle_save">{{ is_new ? "Create" : "Save" }}</b-button>
+                </div>
+            </template>
+        </b-modal>
+    </div>
+</template>

@@ -9,6 +9,7 @@ import base64
 from RobotRaconteurCompanion.Util.GeometryUtil import GeometryUtil
 from pyri.webui_browser import util
 from pyri.webui_browser.util import to_js2
+from .dialog_host import append_dialog_element
 
 
 class NewCameraExtrinsicCalibrationDialog:
@@ -64,7 +65,7 @@ async def do_show_new_camera_calibration_extrinsic_dialog(
 
         el = js.document.createElement("div")
         el.id = "new_calibrate_extrinsic_dialog_wrapper"
-        js.document.getElementById("wrapper").appendChild(el)
+        append_dialog_element(el)
 
         dialog = js.Vue.new(
             to_js2(
@@ -154,7 +155,7 @@ def do_show_new_camera_calibration_extrinsic_dialog2(
 
         el = js.document.createElement("div")
         el.id = "new_calibrate_extrinsic_dialog2_wrapper"
-        js.document.getElementById("wrapper").appendChild(el)
+        append_dialog_element(el)
 
         def handle_hidden(*args):
             try:

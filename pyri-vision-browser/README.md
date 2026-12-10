@@ -27,6 +27,17 @@ This package contains the following WebUI variable editors:
 * Calibrate Robot Origin Parameters
 * New Image template
 * New Image ROI
+* Image editor: opens image globals (`com.robotraconteur.image.CompressedImage`) and creates new ones (New Variable > Image, from an image global, a PNG or JPEG file, or a blank image)
+
+## Image Editor
+
+Opening an image global in Globals shows it in the image editor, built on [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) (MIT license; installed by `pyri-webui-install` from `pyri-vision`'s `webui_resources.json`). Its menus resize, crop, flip and rotate the image, draw freehand and straight lines, add shapes, icons and text, mask it with another image, and apply filters, with undo and redo.
+
+* **Save** replaces the image (image templates and captured images included), as PNG or JPEG (the "Save as" list; the image's own format by default).
+* **Save as New...** adds a new image global, with the same `kind:` tags (not the capture's bundle tags).
+* **Cancel** asks before discarding changes.
+
+The editor's usage statistics (a Google Analytics ping) are turned off, and its logo (loaded from TOAST's CDN) is not shown.
 
 ## Calibration Target
 
