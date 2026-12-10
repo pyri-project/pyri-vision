@@ -14,6 +14,7 @@ from pyri.webui_browser import dialogs, name_sources
 from pyri.webui_browser.util import to_js2
 from RobotRaconteur.Client import *  # noqa: F403
 
+from .dialog_host import append_dialog_element
 from .image_util import (
     COMPRESSED_IMAGE,
     bytes_data_url,
@@ -369,7 +370,7 @@ def show_image_editor(dialog_obj: ImageEditorDialog):
     )
     el = js.document.createElement("div")
     el.id = "pyri_image_editor_dialog_wrapper"
-    js.document.getElementById("wrapper").appendChild(el)
+    append_dialog_element(el)
     vue = js.Vue.new(
         to_js2(
             {

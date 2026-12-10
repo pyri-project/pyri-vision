@@ -10,6 +10,7 @@ import base64
 from RobotRaconteurCompanion.Util.GeometryUtil import GeometryUtil
 from pyri.webui_browser.util import to_js2
 from pyri.util.variable_storage import new_variable_definition
+from .dialog_host import append_dialog_element
 
 
 class NewImageRoiDialog:
@@ -169,7 +170,7 @@ async def do_show_new_image_roi_dialog(new_name: str, variable_type: str, variab
 
         el = js.document.createElement("div")
         setattr(el, "id", "new_image_roi_dialog_wrapper")
-        js.document.getElementById("wrapper").appendChild(el)
+        append_dialog_element(el)
 
         dialog = js.Vue.new(
             to_js2(

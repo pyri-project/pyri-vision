@@ -9,6 +9,7 @@ import base64
 from RobotRaconteurCompanion.Util.GeometryUtil import GeometryUtil
 from pyri.webui_browser import util
 from pyri.webui_browser.util import to_js2
+from .dialog_host import append_dialog_element
 
 
 class NewRobotOriginCalibrationDialog:
@@ -88,7 +89,7 @@ async def do_show_new_robot_origin_calibration_dialog(
 
         el = js.document.createElement("div")
         el.id = "new_calibrate_robot_origin_dialog_wrapper"
-        js.document.getElementById("wrapper").appendChild(el)
+        append_dialog_element(el)
 
         dialog = js.Vue.new(
             to_js2(
@@ -244,7 +245,7 @@ def do_show_new_robot_origin_calibration_dialog2(new_name: str, robot_pose, disp
 
         el = js.document.createElement("div")
         el.id = "new_calibrate_robot_origin_dialog2_wrapper"
-        js.document.getElementById("wrapper").appendChild(el)
+        append_dialog_element(el)
 
         def handle_hidden(*args):
             try:
