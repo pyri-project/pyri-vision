@@ -18,17 +18,28 @@ from RobotRaconteur.Client import *  # noqa: F403
 from .dialog_host import append_dialog_element
 from .image_util import (
     COMPRESSED_IMAGE,
+    as_bytes,
     bytes_data_url,
     compressed_image_data_url,
     data_url_bytes,
     image_format,
+    image_size,
     new_compressed_image,
+    solid_png,
 )
 
 _DEPS = "/deps"
 _COLOR_PICKER = f"{_DEPS}/tui-color-picker/dist/tui-color-picker.min"
 _IMAGE_EDITOR = f"{_DEPS}/tui-image-editor/dist/tui-image-editor.min"
-_ICONS = f"{_DEPS}/tui-image-editor/dist/svg"
+_ICON_SPRITES_URL = f"{_DEPS}/tui-image-editor/dist/svg"
+_ICON_SOURCES_URL = f"{_DEPS}/tui-image-editor/src/svg"
+_SPRITES = ("icon-a", "icon-b", "icon-c", "icon-d")
+# Icons that tui-image-editor 3.15.3 uses but its sprites don't have (its build named them after these source files):
+# made from the sources
+_MISSING_ICONS = {"ic-zoom-in": "ic-zoom-zoom-in", "ic-zoom-out": "ic-zoom-zoom-out", "ic-hand": "ic-zoom-hand"}
+# The theme's icon path: the editor's <use> references to "<path>#<sprite>-ic-<name>" are rewritten to the sprites put
+# in the dialog (_icon_sprites_html)
+_ICON_REF = "pyri-icons"
 
 _MENU = ["resize", "crop", "flip", "rotate", "draw", "shape", "icon", "text", "mask", "filter"]
 
@@ -41,8 +52,8 @@ _SOURCE_ONLY_TAG_CATEGORIES = ("bundle", "image_capture", "image_sequence", "dis
 _NAME_RE = r"^[a-zA-Z](?:\w*[a-zA-Z0-9])?$"
 
 
-# TOAST UI's dark theme, which fits the WebUI's dialogs, with the icons served by the WebUI and no logo (the
-# default logo is loaded from TOAST's CDN)
+# TOAST UI's dark theme, which fits the WebUI's dialogs, with the icons in the dialog and no logo (the default logo
+# is loaded from TOAST's CDN)
 _THEME = {
     "common.bi.image": "",
     "common.bisize.width": "0px",
@@ -62,7 +73,7 @@ for _key, _name in (
     ("submenu.normalIcon", "icon-d"),
     ("submenu.activeIcon", "icon-c"),
 ):
-    _THEME[f"{_key}.path"] = f"{_ICONS}/{_name}.svg"
+    _THEME[f"{_key}.path"] = f"{_ICON_REF}/{_name}.svg"
     _THEME[f"{_key}.name"] = _name
 
 # Added to the dialog (not <head>: the VS Code extension copies the page's body, and the stylesheets loaded by URL)
@@ -75,6 +86,65 @@ _STYLE = """
 """
 
 
+# Rewrites the editor's icon references to the sprites in the page, also in elements it adds later
+_ICONS_JS = """
+window.pyriImageEditorIcons = function (host, prefix) {
+    const XLINK = "http://www.w3.org/1999/xlink";
+    const fix = (root) => {
+        for (const use of root.querySelectorAll ? root.querySelectorAll("use") : []) {
+            const href = use.getAttribute("xlink:href") || use.getAttribute("href") || "";
+            if (!href.startsWith(prefix)) continue;
+            const id = href.slice(href.indexOf("#"));
+            use.setAttributeNS(XLINK, "xlink:href", id);
+            use.setAttribute("href", id);
+        }
+    };
+    fix(host);
+    const observer = new MutationObserver((mutations) => {
+        for (const m of mutations) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n);
+    });
+    observer.observe(host, { childList: true, subtree: true });
+    return observer;
+};
+"""
+
+_icon_sprites = None
+
+
+async def _fetch_text(url):
+    res = await js.fetch(url)
+    if not res.ok:
+        raise Exception(f"Could not get {url}: HTTP {res.status}")
+    return str(await res.text())
+
+
+async def _icon_sprites_html():
+    """The editor's icon sprites, for the page (once): tui-image-editor's, and the icons they miss"""
+    global _icon_sprites
+    if _icon_sprites is None:
+        import re
+
+        parts = []
+        for sprite in _SPRITES:
+            text = await _fetch_text(f"{_ICON_SPRITES_URL}/{sprite}.svg")
+            text = re.sub(r"<\?xml[^>]*\?>|<!DOCTYPE[^>]*>", "", text)
+            parts.append(text.replace("<svg ", '<svg style="display:none" aria-hidden="true" ', 1))
+        symbols = []
+        for sprite in _SPRITES:
+            for name, source in _MISSING_ICONS.items():
+                try:
+                    text = await _fetch_text(f"{_ICON_SOURCES_URL}/{sprite}/{source}.svg")
+                except Exception:
+                    # An older pyri-vision install, without the sources: no zoom icons
+                    continue
+                m = re.search(r'<svg[^>]*viewBox="([^"]*)"[^>]*>(.*)</svg>', text, re.S)
+                if m:
+                    symbols.append(f'<symbol id="{sprite}-{name}" viewBox="{m.group(1)}">{m.group(2)}</symbol>')
+        parts.append('<svg style="display:none" aria-hidden="true">' + "".join(symbols) + "</svg>")
+        _icon_sprites = "\n".join(parts)
+    return _icon_sprites
+
+
 async def load_image_editor(core):
     """Load TOAST UI Image Editor once. Its usage statistics (a Google Analytics ping) are turned off"""
     if getattr(js.window, "tui", None) is None:
@@ -85,6 +155,7 @@ async def load_image_editor(core):
     await loader.load_js_src(_IMAGE_EDITOR + ".css")
     await loader.load_js_src(_COLOR_PICKER + ".js")
     await loader.load_js_src(_IMAGE_EDITOR + ".js")
+    loader.load_js_text("pyri-vision-image-editor-icons", _ICONS_JS)
 
 
 def _db(core):
@@ -116,6 +187,7 @@ class ImageEditorDialog:
         self.new = new
         self._closing = False
         self._proxies = []
+        self._icons_observer = None
 
     @property
     def is_new(self):
@@ -149,6 +221,9 @@ class ImageEditorDialog:
             style = js.document.createElement("style")
             style.textContent = _STYLE
             el.parentElement.appendChild(style)
+            sprites = js.document.createElement("div")
+            sprites.innerHTML = await _icon_sprites_html()
+            el.parentElement.appendChild(sprites)
             host = el.parentElement
             w = max(int(host.clientWidth), 400)
             h = max(int(host.clientHeight), 400)
@@ -165,6 +240,7 @@ class ImageEditorDialog:
                 "selectionStyle": {"cornerSize": 16, "rotatingPointOffset": 40},
             }
             self.editor = js.tui.ImageEditor.new(el, to_js2(options))
+            self._icons_observer = js.window.pyriImageEditorIcons(el, _ICON_REF)
             # For scripts and tests, as the camera view's pyriImageView
             el.pyriImageEditor = self.editor
             result = await self.editor.loadImageFromURL(self.image_url, "image")
@@ -330,6 +406,9 @@ class ImageEditorDialog:
             self._hide()
 
     def handle_hidden(self, *args):
+        if self._icons_observer is not None:
+            self._icons_observer.disconnect()
+            self._icons_observer = None
         try:
             if self.editor is not None:
                 self.editor.destroy()
@@ -390,8 +469,18 @@ def show_image_editor(dialog_obj: ImageEditorDialog):
 # ---- Opening ----
 
 
+def _host_image_editor(core):
+    """The host's own image editor, or None: a host whose page can't run the editor (VS Code, whose WebUI runs in
+    jsdom, with no canvas) provides core.open_image_editor(variable_name), an async function"""
+    return getattr(core, "open_image_editor", None)
+
+
 async def do_show_edit_image_dialog(variable_name: str, core):
     try:
+        opener = _host_image_editor(core)
+        if opener is not None:
+            await opener(variable_name)
+            return
         db = _db(core)
         info = await db.async_getf_variable_info("globals", variable_name, None)
         config = info.configuration if info.per_configuration else None
@@ -422,18 +511,8 @@ def show_edit_image_dialog(variable_name: str, core):
     core.create_task(do_show_edit_image_dialog(variable_name, core))
 
 
-def _blank_image_url(width: int, height: int, color: str) -> str:
-    canvas = js.document.createElement("canvas")
-    canvas.width = width
-    canvas.height = height
-    ctx = canvas.getContext("2d")
-    ctx.fillStyle = color
-    ctx.fillRect(0, 0, width, height)
-    return canvas.toDataURL("image/png")
-
-
 async def _ask_start(core, new_name):
-    """The image a new image starts from: (data URL, format), or None if canceled"""
+    """The image a new image starts from: its PNG or JPEG bytes, or None if canceled"""
     images = await name_sources.global_items(core, tags=["kind:image"])
     sources = []
     if images:
@@ -458,7 +537,7 @@ async def _ask_start(core, new_name):
             if name is None:
                 continue
             value = await _db(core).async_getf_variable_value("globals", name, None)
-            return compressed_image_data_url(value.data), image_format(value.data.data)
+            return as_bytes(value.data.data)
         if source == "file":
             picked = await core.open_file("image/png,image/jpeg,.png,.jpg,.jpeg")
             if picked is None:
@@ -468,7 +547,7 @@ async def _ask_start(core, new_name):
             if not fmt:
                 error = f"{filename} is not a PNG or JPEG image"
                 continue
-            return bytes_data_url(data, fmt), fmt
+            return as_bytes(data)
         try:
             w, h = int(float(values["width"])), int(float(values["height"]))
         except (TypeError, ValueError):
@@ -477,7 +556,7 @@ async def _ask_start(core, new_name):
         if not (1 <= w <= 8192 and 1 <= h <= 8192):
             error = "The width and height must be from 1 to 8192"
             continue
-        return _blank_image_url(w, h, values.get("color") or "#ffffff"), "png"
+        return solid_png(w, h, values.get("color") or "#ffffff")
 
 
 async def do_show_new_image_dialog(new_name: str, variable_tags, core, doc="Image"):
@@ -485,8 +564,34 @@ async def do_show_new_image_dialog(new_name: str, variable_tags, core, doc="Imag
         start = await _ask_start(core, new_name)
         if start is None:
             return
-        url, fmt = start
-        show_image_editor(ImageEditorDialog(core, url, fmt, new=(new_name, list(variable_tags), doc)))
+        opener = _host_image_editor(core)
+        if opener is not None:
+            # The host's editor edits a variable: add it, then open it
+            db = _db(core)
+            w, h = image_size(start)
+            var_consts = RRN.GetConstants("tech.pyri.variable_storage", db)  # noqa: F405
+            await db.async_add_variable3(
+                new_variable_definition(
+                    RRN,  # noqa: F405
+                    db,
+                    "globals",
+                    new_name,
+                    COMPRESSED_IMAGE,
+                    RR.VarValue(new_compressed_image(RRN, db, start, w, h), COMPRESSED_IMAGE),  # noqa: F405
+                    list(variable_tags),
+                    persistence=var_consts["VariablePersistence"]["const"],
+                    doc=doc,
+                ),
+                False,
+                None,
+            )
+            await opener(new_name)
+            return
+        show_image_editor(
+            ImageEditorDialog(
+                core, bytes_data_url(start), image_format(start), new=(new_name, list(variable_tags), doc)
+            )
+        )
     except Exception:
         traceback.print_exc()
         dialogs.alert(f'Creating image "{new_name}" failed:\n\n{traceback.format_exc()}')

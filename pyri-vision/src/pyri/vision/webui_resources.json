@@ -37,7 +37,8 @@
       "files": [
         "dist/tui-image-editor.min.js",
         "dist/tui-image-editor.min.css",
-        "dist/svg/*"
+        "dist/svg/*",
+        "src/svg/icon-*/ic-zoom-*.svg"
       ],
       "tarball": "https://registry.npmjs.org/tui-image-editor/-/tui-image-editor-3.15.3.tgz",
       "integrity": "sha512-7B5YUxe2eSSh+8YrlREmjqkgeFFKrVkdy0D/G0dWCJIQ2WLPQ/Bkm02WXQeWJiFPzgvargZjn7eAe80p3qBHPQ=="
