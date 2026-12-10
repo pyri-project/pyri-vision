@@ -4,6 +4,7 @@ Image Editor (tui-image-editor, declared in pyri-vision's webui_resources.json).
 Its menus resize, crop, flip, rotate, draw, add shapes, icons and text, mask and filter the image. The dialog saves the
 result as PNG or JPEG: over the variable it opened, or as a new variable."""
 
+import asyncio
 import importlib.resources
 import traceback
 
@@ -40,67 +41,36 @@ _SOURCE_ONLY_TAG_CATEGORIES = ("bundle", "image_capture", "image_sequence", "dis
 _NAME_RE = r"^[a-zA-Z](?:\w*[a-zA-Z0-9])?$"
 
 
-def _icon(name):
-    return {"path": f"{_ICONS}/{name}.svg", "name": name}
-
-
-# A light theme that fits the WebUI (TOAST UI's white theme), with the icons served by the WebUI
+# TOAST UI's dark theme, which fits the WebUI's dialogs, with the icons served by the WebUI and no logo (the
+# default logo is loaded from TOAST's CDN)
 _THEME = {
     "common.bi.image": "",
     "common.bisize.width": "0px",
     "common.bisize.height": "0px",
     "common.backgroundImage": "none",
-    "common.backgroundColor": "#f8f9fa",
-    "common.border": "1px solid #dee2e6",
+    "common.backgroundColor": "#1e1e1e",
+    "common.border": "0px",
     "header.backgroundImage": "none",
     "header.backgroundColor": "transparent",
     "header.border": "0px",
-    "menu.normalIcon.path": _icon("icon-d")["path"],
-    "menu.normalIcon.name": "icon-d",
-    "menu.activeIcon.path": _icon("icon-b")["path"],
-    "menu.activeIcon.name": "icon-b",
-    "menu.disabledIcon.path": _icon("icon-a")["path"],
-    "menu.disabledIcon.name": "icon-a",
-    "menu.hoverIcon.path": _icon("icon-c")["path"],
-    "menu.hoverIcon.name": "icon-c",
-    "menu.iconSize.width": "24px",
-    "menu.iconSize.height": "24px",
-    "submenu.normalIcon.path": _icon("icon-d")["path"],
-    "submenu.normalIcon.name": "icon-d",
-    "submenu.activeIcon.path": _icon("icon-b")["path"],
-    "submenu.activeIcon.name": "icon-b",
-    "submenu.iconSize.width": "32px",
-    "submenu.iconSize.height": "32px",
-    "submenu.backgroundColor": "transparent",
-    "submenu.partition.color": "#dee2e6",
-    "submenu.normalLabel.color": "#6c757d",
-    "submenu.normalLabel.fontWeight": "normal",
-    "submenu.activeLabel.color": "#000",
-    "submenu.activeLabel.fontWeight": "normal",
-    "checkbox.border": "1px solid #ccc",
-    "checkbox.backgroundColor": "#fff",
-    "range.pointer.color": "#333",
-    "range.bar.color": "#ccc",
-    "range.subbar.color": "#606060",
-    "range.disabledPointer.color": "#d3d3d3",
-    "range.disabledBar.color": "rgba(85,85,85,0.06)",
-    "range.disabledSubbar.color": "rgba(51,51,51,0.2)",
-    "range.value.color": "#000",
-    "range.value.fontWeight": "normal",
-    "range.value.fontSize": "11px",
-    "range.value.border": "0",
-    "range.value.backgroundColor": "#f5f5f5",
-    "range.title.color": "#000",
-    "range.title.fontWeight": "lighter",
-    "colorpicker.button.border": "0px",
-    "colorpicker.title.color": "#000",
 }
+for _key, _name in (
+    ("menu.normalIcon", "icon-d"),
+    ("menu.activeIcon", "icon-b"),
+    ("menu.disabledIcon", "icon-a"),
+    ("menu.hoverIcon", "icon-c"),
+    ("submenu.normalIcon", "icon-d"),
+    ("submenu.activeIcon", "icon-c"),
+):
+    _THEME[f"{_key}.path"] = f"{_ICONS}/{_name}.svg"
+    _THEME[f"{_key}.name"] = _name
 
 # Added to the dialog (not <head>: the VS Code extension copies the page's body, and the stylesheets loaded by URL)
 _STYLE = """
 .pyri-image-editor .tui-image-editor-header-logo,
 .pyri-image-editor .tui-image-editor-header-buttons { display: none !important; }
 .pyri-image-editor .tui-image-editor-container { font-family: inherit; }
+.pyri-image-editor-modal .modal-body { background: #1e1e1e; }
 .pyri-image-editor .tui-image-editor-container .tui-image-editor-help-menu.top { top: 8px; }
 """
 
@@ -214,7 +184,7 @@ class ImageEditorDialog:
                 )
                 ui.activeMenuEvent()
             self.editor.clearUndoStack()
-            on_change = create_proxy(lambda *a: self._update_size())
+            on_change = create_proxy(lambda *a: self.core.create_task(self._update_size_soon()))
             self._proxies.append(on_change)
             self.editor.on("undoStackChanged", on_change)
             self._update_size()
@@ -223,12 +193,28 @@ class ImageEditorDialog:
             traceback.print_exc()
             dialogs.alert(f"Opening the image editor failed:\n\n{traceback.format_exc()}")
 
+    def _canvas_size(self):
+        """The size of the image the editor saves: its canvas (getCanvasSize is the size of the image object, which a
+        rotation doesn't change)"""
+        try:
+            canvas = self.editor._graphics.getCanvas()
+            return int(canvas.width), int(canvas.height)
+        except Exception:
+            size = self.editor.getCanvasSize()
+            return int(size.width), int(size.height)
+
     def _update_size(self):
         try:
-            size = self.editor.getCanvasSize()
-            self._data().size_text = f"{int(size.width)} × {int(size.height)}"
+            w, h = self._canvas_size()
+            self._data().size_text = f"{w} × {h}"
         except Exception:
             pass
+
+    async def _update_size_soon(self):
+        # The editor changes the canvas after the undo stack
+        self._update_size()
+        await asyncio.sleep(0.1)
+        self._update_size()
 
     def _changed(self):
         try:
@@ -250,11 +236,11 @@ class ImageEditorDialog:
         if fmt == "jpeg":
             options["quality"] = _JPEG_QUALITY
         url = editor.toDataURL(to_js2(options))
-        size = editor.getCanvasSize()
+        w, h = self._canvas_size()
         data = data_url_bytes(url)
         if image_format(data) != fmt:
             raise ValueError(f"The browser did not make a {fmt.upper()} image")
-        return data, int(size.width), int(size.height)
+        return data, w, h
 
     # ---- Saving ----
 
