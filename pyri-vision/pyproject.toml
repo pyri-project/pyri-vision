@@ -2,7 +2,7 @@
 
 name = "pyri-vision"
 version = "0.5.0"
-description = "PyRI Teach Pendant Vision Plugin"
+description = "PyRI Robotics Programming Environment: Vision Plugin"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
