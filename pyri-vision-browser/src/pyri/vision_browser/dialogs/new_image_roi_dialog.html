@@ -6,7 +6,7 @@
             @ok="handle_create"
             @hidden="handle_hidden"
             hide-header-close
-            modal-class="modal-fullscreen2"
+            modal-class="modal-fullscreen2 pyri-modal-fill"
         >
 
 
@@ -22,12 +22,13 @@
             >
             </b-form-select>
         </b-form-group>
-        <div class="flex-grow-1">
-        <img id="roi_select_image" style="height: calc(100vh - 18rem); width: auto; display: block; margin-left: auto; margin-right: auto">
+        <!-- Cropper fills this box: the space the dialog has left between the source image select and the buttons -->
+        <div class="pyri-image-crop-area" style="flex: 1 1 auto; min-height: 100px; position: relative">
+        <img id="roi_select_image" style="display: block; max-width: 100%; max-height: 100%; margin-left: auto; margin-right: auto">
         </div>
 
 
-        <div style="position:absolute; bottom: 0; left: 50%; transform: translate(-50%, 0%);">
+        <div class="pyri-image-crop-buttons mt-2" style="text-align: center">
         <b-button @click="image_reset">Reset</b-button>
         <b-button @click="image_rot_m5">Rotate -5 deg</b-button>
         <b-button @click="image_rot_p5">Rotate +5 deg</b-button>
