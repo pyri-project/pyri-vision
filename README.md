@@ -1,6 +1,6 @@
 # PyRI Vision
 
-Optional PyRI packages for cameras and computer vision: camera viewer, calibration, template matching and ArUco detection. This repository is part of the PyRI Open Source Teach Pendant: see [pyri-core](https://github.com/pyri-project/pyri-core) for the project and its [documentation](https://github.com/pyri-project/pyri-core#documentation).
+Optional PyRI packages for cameras and computer vision: camera viewer, calibration, template matching and ArUco detection. This repository is part of the PyRI Robotics Programming Environment: see [pyri-core](https://github.com/pyri-project/pyri-core) for the project and its [documentation](https://github.com/pyri-project/pyri-core#documentation).
 
 | Folder | Package |
 |---|---|
