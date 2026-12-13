@@ -57,6 +57,9 @@ pyri-vision-variable-tags = "pyri.vision.variable_tags:get_variable_tags_factory
 [project.entry-points."pyri.plugins.variable_format"]
 pyri-vision-image-formats = "pyri.vision.variable_formats:get_variable_format_factory"
 
+[project.entry-points."pyri.plugins.mcp_tools"]
+pyri-vision-mcp-tools = "pyri.vision.mcp_tools:get_mcp_tools_factory"
+
 [project.entry-points."pyri.plugins.blockly"]
 pyri-vision-plugin-blockly = "pyri.vision.blockly:get_blockly_factory"
 
