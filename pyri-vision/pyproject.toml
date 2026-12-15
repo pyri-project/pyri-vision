@@ -22,7 +22,7 @@ dependencies = [
     'shapely',
     'RobotRaconteur>=1.2.0',
     'RobotRaconteurCompanion>=0.4.2',
-    'general-robotics-toolbox',
+    'general-robotics-toolbox>=0.7.4',
 ]
 
 [project.optional-dependencies]
