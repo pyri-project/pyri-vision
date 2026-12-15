@@ -29,6 +29,8 @@ pyri-cli globals export capture1.png --name capture1
 pyri-cli globals import photo.jpg --as photo
 ```
 
+In a database tree for git (`pyri-cli db export`, the Git button on the Globals page; see [database_tree.md](https://github.com/pyri-project/pyri-core/blob/master/pyri-core/doc/database_tree.md)), `pyri-vision` writes each image as two files: the image, and its `image_info` as `<name>.image_info.json`. A PNG or JPEG `CompressedImage` keeps its data unchanged; an `Image` in `mono8`, `mono16`, `bgr888` or `bgra8888` is written as a lossless PNG. Other images are written as Robot Raconteur JSON.
+
 ## Services
 
 `pyri-vision` provides five services:
