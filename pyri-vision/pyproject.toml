@@ -60,8 +60,8 @@ pyri-vision-image-formats = "pyri.vision.variable_formats:get_variable_format_fa
 [project.entry-points."pyri.plugins.database_value_format"]
 pyri-vision-database-formats = "pyri.vision.database_formats:get_database_value_format_factory"
 
-[project.entry-points."pyri.plugins.mcp_tools"]
-pyri-vision-mcp-tools = "pyri.vision.mcp_tools:get_mcp_tools_factory"
+[project.entry-points."pyri.plugins.tools"]
+pyri-vision-tools = "pyri.vision.tools:get_tools_factory"
 
 [project.entry-points."pyri.plugins.blockly"]
 pyri-vision-plugin-blockly = "pyri.vision.blockly:get_blockly_factory"

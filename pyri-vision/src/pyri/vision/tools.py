@@ -1,11 +1,11 @@
-"""The vision subtools of the PyRI MCP server (pyri-mcp), through the pyri.plugins.mcp_tools plugin type: images the
-model can look at, and captures saved to globals"""
+"""The vision tools for PyRI's clients, such as the PyRI MCP server (pyri-mcp), through the pyri.plugins.tools plugin
+type: images to look at, and captures saved to globals"""
 
 from typing import Annotated
 
 import cv2
 
-from pyri.plugins.mcp_tools import McpImage, McpTool, McpToolContext, PyriMcpToolsPluginFactory
+from pyri.plugins.tools import ToolImage, PyriTool, ToolContext, PyriToolsPluginFactory
 
 from .variable_formats import COMPRESSED_IMAGE, IMAGE_TYPES, _encode, _to_array
 
@@ -25,10 +25,10 @@ def _shown(ctx, datatype, value, max_size) -> dict:
     scale = min(1.0, max_size / max(h, w))
     if scale < 1.0:
         arr = cv2.resize(arr, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
-    return {"width": w, "height": h, "image": McpImage(_encode("jpeg", arr, 85), "image/jpeg")}
+    return {"width": w, "height": h, "image": ToolImage(_encode("jpeg", arr, 85), "image/jpeg")}
 
 
-def view_camera(ctx: McpToolContext, camera: Camera = "camera", max_size: MaxSize = 1024) -> dict:
+def view_camera(ctx: ToolContext, camera: Camera = "camera", max_size: MaxSize = 1024) -> dict:
     """What a camera sees now: a frame you can look at (scaled down to max_size). Saves nothing:
     vision.capture_image saves a capture to a global."""
     img = ctx.device(camera).capture_frame_compressed()
@@ -36,7 +36,7 @@ def view_camera(ctx: McpToolContext, camera: Camera = "camera", max_size: MaxSiz
 
 
 def view_image(
-    ctx: McpToolContext,
+    ctx: ToolContext,
     name: Annotated[str, "The global's name (list_globals with kind:image lists the images)"],
     max_size: MaxSize = 1024,
 ) -> dict:
@@ -50,7 +50,7 @@ def view_image(
 
 
 def capture_image(
-    ctx: McpToolContext,
+    ctx: ToolContext,
     global_name: Annotated[str, "The global to save the image to (it must not exist yet)"],
     camera: Camera = "camera",
     save_system_state: Annotated[
@@ -76,7 +76,7 @@ def capture_image(
     return ret
 
 
-class VisionMcpToolsPluginFactory(PyriMcpToolsPluginFactory):
+class VisionPyriToolsPluginFactory(PyriToolsPluginFactory):
     def get_plugin_name(self):
         return "pyri-vision"
 
@@ -85,11 +85,11 @@ class VisionMcpToolsPluginFactory(PyriMcpToolsPluginFactory):
 
     def get_tools(self):
         return [
-            McpTool("view_camera", view_camera, "read", "client"),
-            McpTool("view_image", view_image, "read", "client"),
-            McpTool("capture_image", capture_image, "write", "client"),
+            PyriTool("view_camera", view_camera, "read", "client"),
+            PyriTool("view_image", view_image, "read", "client"),
+            PyriTool("capture_image", capture_image, "write", "client"),
         ]
 
 
-def get_mcp_tools_factory():
-    return VisionMcpToolsPluginFactory()
+def get_tools_factory():
+    return VisionPyriToolsPluginFactory()

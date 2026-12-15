@@ -1,12 +1,12 @@
-"""The vision MCP subtools, with fake devices"""
+"""The vision tools, with fake devices"""
 
 import cv2
 import numpy as np
 import pytest
 
-from pyri.plugins.mcp_tools import McpImage
-from pyri.util import mcp_schema
-from pyri.vision import mcp_tools
+from pyri.plugins.tools import ToolImage
+from pyri.util import tool_schema
+from pyri.vision import tools
 
 
 class _Compressed:
@@ -79,12 +79,12 @@ class _Ctx:
 
 
 def _decoded(img):
-    assert isinstance(img, McpImage) and img.mime_type == "image/jpeg"
+    assert isinstance(img, ToolImage) and img.mime_type == "image/jpeg"
     return cv2.imdecode(np.frombuffer(img.data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
 
 
 def test_factory_and_schemas():
-    f = mcp_tools.get_mcp_tools_factory()
+    f = tools.get_tools_factory()
     assert f.get_tool_prefix() == "vision"
     kinds = {t.name: (t.kind, t.runs_in) for t in f.get_tools()}
     assert kinds == {
@@ -93,30 +93,30 @@ def test_factory_and_schemas():
         "capture_image": ("write", "client"),
     }
     for t in f.get_tools():
-        mcp_schema.function_schema(t.function, skip_first=True)
+        tool_schema.function_schema(t.function, skip_first=True)
 
 
 def test_view_camera_scales_down():
     ctx = _Ctx()
-    r = mcp_tools.view_camera(ctx, max_size=400)
+    r = tools.view_camera(ctx, max_size=400)
     assert (r["camera"], r["width"], r["height"]) == ("camera", 1600, 1200)
     shown = _decoded(r["image"])
     assert shown.shape[:2] == (300, 400)
     with pytest.raises(ValueError, match="max_size"):
-        mcp_tools.view_camera(ctx, max_size=10)
+        tools.view_camera(ctx, max_size=10)
 
 
 def test_view_image():
     ctx = _Ctx()
-    r = mcp_tools.view_image(ctx, "img")
+    r = tools.view_image(ctx, "img")
     assert (r["width"], r["height"]) == (80, 50) and _decoded(r["image"]).shape[:2] == (50, 80)
     with pytest.raises(ValueError, match='"pose" holds double\\[\\], not an image'):
-        mcp_tools.view_image(ctx, "pose")
+        tools.view_image(ctx, "pose")
 
 
 def test_capture_image():
     ctx = _Ctx()
-    r = mcp_tools.capture_image(ctx, "cap1")
+    r = tools.capture_image(ctx, "cap1")
     assert ctx.saved == [("camera", "cap1", True)]
     assert r == {
         "camera": "camera",
@@ -126,5 +126,5 @@ def test_capture_image():
         "width": 1600,
         "height": 1200,
     }
-    r = mcp_tools.capture_image(ctx, "cap2", save_system_state=False, show=True, max_size=160)
+    r = tools.capture_image(ctx, "cap2", save_system_state=False, show=True, max_size=160)
     assert "state_global" not in r and _decoded(r["image"]).shape[:2] == (120, 160)
